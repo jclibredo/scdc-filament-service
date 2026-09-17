@@ -15,7 +15,6 @@ function verify_api_token(Request $request)
 
     return $token && hash_equals($expectedToken, $token);
 }
-
 // Safe helper function declaration
 if (!function_exists('verify_api_token')) {
     function verify_api_token(Request $request)
@@ -338,7 +337,6 @@ Route::post('/sync-all', function (Request $request) {
             foreach ($schedules as $sched) {
                 $createdAt = isset($sched['created_at']) ? Carbon::parse($sched['created_at'])->format('Y-m-d H:i:s') : now();
                 $updatedAt = isset($sched['updated_at']) ? Carbon::parse($sched['updated_at'])->format('Y-m-d H:i:s') : now();
-
                 DB::table('emp_schedule')->updateOrInsert(
                     ['id' => $other['id']],
                     [

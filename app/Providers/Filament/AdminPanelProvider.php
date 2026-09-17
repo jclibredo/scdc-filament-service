@@ -105,13 +105,17 @@ class AdminPanelProvider extends PanelProvider
                         ->icon('heroicon-o-wrench-screwdriver'), // Tools/Settings icon
 
                     NavigationGroup::make()
+                        ->label('Inventory Management')
+                        ->icon('heroicon-o-bolt'),
+
+                    NavigationGroup::make()
                         ->label('User Management')
                         ->icon('heroicon-o-users'), // Group of users icon
 
                     NavigationGroup::make()
                         ->label('Page Management')
                         ->icon('heroicon-o-globe-alt'), // Group of users icon
-                        
+
                     NavigationGroup::make()
                         ->label('Activity')
                         ->icon('heroicon-o-shield-check'),

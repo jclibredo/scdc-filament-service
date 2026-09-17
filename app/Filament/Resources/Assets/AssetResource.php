@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Assets;
 
 use App\Filament\Resources\Assets\Pages\ListAssets;
 use App\Models\Asset;
+use App\Models\Category;
 use App\Models\User;
 use BackedEnum;
 use Filament\Actions\ActionGroup;
@@ -60,7 +61,6 @@ class AssetResource extends Resource
                     ->icon('heroicon-o-cube')
                     ->columns(2) // 2-column grid layout matching Project reference
                     ->schema([
-
                         TextInput::make('name')
                             ->label('Asset Name')
                             ->required()
@@ -72,12 +72,13 @@ class AssetResource extends Resource
                         Select::make('category')
                             ->label('Category')
                             ->required()
-                            ->options([
-                                'TOOLS' => 'POWER TOOLS',
-                                'VEHICLE' => 'TRANSPORT VEHICLE',
-                            ])
+                            ->options(
+                                Category::query()
+                                    ->where('cat', 'ASSETS')
+                                    ->pluck('name', 'name') // 👈 'cat' as value, 'cat' as label (or 'cat', 'name')
+                                    ->toArray()
+                            )
                             ->native(false),
-
                         Textarea::make('details')
                             ->label('Details')
                             ->required()

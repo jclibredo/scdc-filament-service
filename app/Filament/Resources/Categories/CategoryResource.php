@@ -78,7 +78,10 @@ class CategoryResource extends Resource
                                 'ADJUSTMENT' => 'ADJUSTMENT',
                                 'EMPLOYEE_STATUS' => 'EMPLOYEE STATUS',
                                 'EMPLOYEE_TYPE' => 'EMPLOYEE TYPE',
-                                'SUBCON' => 'SUB-CONTRACTOR DETAILS'
+                                'SUBCON' => 'SUB-CONTRACTOR DETAILS',
+                                'ASSETS' => 'COMPANY ASSETS',
+                                'UNIT' => 'UNIT OF MEASUREMENT',
+                                'BRAND' => 'ITEMS BRAND'
                             ])
                             // 💡 Optional: Makes it searchable if your options list grows later
                             ->searchable()
