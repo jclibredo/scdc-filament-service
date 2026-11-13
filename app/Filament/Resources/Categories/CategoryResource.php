@@ -73,7 +73,7 @@ class CategoryResource extends Resource
                         Select::make('cat')
                             ->label('Category Type')
                             ->options([
-                                'PAYROLL' => 'PAYROLL',
+                                'PAYROLL' => 'PAYROLL', 
                                 'EARNINGS' => 'EARNINGS',
                                 'ADJUSTMENT' => 'ADJUSTMENT',
                                 'EMPLOYEE_STATUS' => 'EMPLOYEE STATUS',

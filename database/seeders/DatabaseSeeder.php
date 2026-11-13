@@ -28,5 +28,10 @@ class DatabaseSeeder extends Seeder
             'user_id' => $admin->id,
             'module' => 'SUPERADMIN',
         ]);
+
+        // Call your newly created CategorySeeder
+        $this->call([
+            CategorySeeder::class,
+        ]);
     }
 }
