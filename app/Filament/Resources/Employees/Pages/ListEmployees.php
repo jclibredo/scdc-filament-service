@@ -56,764 +56,764 @@ class ListEmployees extends ListRecords
         }
 
         return [
-            Action::make('pullAllFromCloud')
-                ->label('Download All from Cloud')
-                ->icon('heroicon-o-cloud-arrow-down')
-                ->color('info')
-                ->size('xs')
-                ->outlined()
-                ->requiresConfirmation()
-                ->modalHeading('Download All Data from Cloud')
-                ->modalDescription('This will download and merge all cloud data into your local database in one go. Proceed?')
-                ->modalSubmitActionLabel('Yes, download all')
-                ->visible(fn() => app()->environment('local') && $isOnline)
-                ->action(function () {
-                    try {
-                        $token = env('CLOUD_API_TOKEN');
-                        $pullUrl = 'https://scdc-web-app.com/api/fetch-all-cloud-data';
-                        $response = Http::withToken($token)->timeout(60)->get($pullUrl);
-                        if (!$response->successful()) {
-                            $errorMsg = $response->json('message') ?? ('Cloud server error: ' . $response->status());
-                            throw new \Exception($errorMsg);
-                        }
-                        $summary = [];
-                        // 1. Sync Attendance Logs
-                        $cloudLogs = $response->json('logs', []);
-                        $logCount = 0;
-                        foreach ($cloudLogs as $log) {
-                            if (class_exists(Atlog::class)) {
-                                Atlog::updateOrCreate(
-                                    ['user_id' => $log['user_id'], 'recorded_at' => $log['recorded_at']],
-                                    [
-                                        'project_code'      => $log['project_code'] ?? 0,
-                                        'status'            => $log['status'],
-                                        'verification_mode' => $log['verification_mode'],
-                                        'work_code'         => $log['work_code'] ?? 0,
-                                        'reserved'          => $log['reserved'] ?? 0,
-                                        'created_at'        => $log['created_at'] ?? now(),
-                                        'updated_at'        => $log['updated_at'] ?? now(),
-                                    ]
-                                );
-                                $logCount++;
-                            }
-                        }
-                        if ($logCount > 0) $summary[] = "{$logCount} logs";
+            // Action::make('pullAllFromCloud')
+            //     ->label('Download All from Cloud')
+            //     ->icon('heroicon-o-cloud-arrow-down')
+            //     ->color('info')
+            //     ->size('xs')
+            //     ->outlined()
+            //     ->requiresConfirmation()
+            //     ->modalHeading('Download All Data from Cloud')
+            //     ->modalDescription('This will download and merge all cloud data into your local database in one go. Proceed?')
+            //     ->modalSubmitActionLabel('Yes, download all')
+            //     ->visible(fn() => app()->environment('local') && $isOnline)
+            //     ->action(function () {
+            //         try {
+            //             $token = env('CLOUD_API_TOKEN');
+            //             $pullUrl = 'https://scdc-web-app.com/api/fetch-all-cloud-data';
+            //             $response = Http::withToken($token)->timeout(60)->get($pullUrl);
+            //             if (!$response->successful()) {
+            //                 $errorMsg = $response->json('message') ?? ('Cloud server error: ' . $response->status());
+            //                 throw new \Exception($errorMsg);
+            //             }
+            //             $summary = [];
+            //             // 1. Sync Attendance Logs
+            //             $cloudLogs = $response->json('logs', []);
+            //             $logCount = 0;
+            //             foreach ($cloudLogs as $log) {
+            //                 if (class_exists(Atlog::class)) {
+            //                     Atlog::updateOrCreate(
+            //                         ['user_id' => $log['user_id'], 'recorded_at' => $log['recorded_at']],
+            //                         [
+            //                             'project_code'      => $log['project_code'] ?? 0,
+            //                             'status'            => $log['status'],
+            //                             'verification_mode' => $log['verification_mode'],
+            //                             'work_code'         => $log['work_code'] ?? 0,
+            //                             'reserved'          => $log['reserved'] ?? 0,
+            //                             'created_at'        => $log['created_at'] ?? now(),
+            //                             'updated_at'        => $log['updated_at'] ?? now(),
+            //                         ]
+            //                     );
+            //                     $logCount++;
+            //                 }
+            //             }
+            //             if ($logCount > 0) $summary[] = "{$logCount} logs";
 
-                        // 2. Sync Skills
-                        $cloudSkills = $response->json('skills', []);
-                        $skillCount = 0;
-                        foreach ($cloudSkills as $cloudSkill) {
-                            if (class_exists(Skill::class)) {
-                                $localSkill = Skill::find($cloudSkill['id']);
-                                if (!$localSkill) {
-                                    $localSkill = new Skill();
-                                    $localSkill->id = $cloudSkill['id'];
-                                }
-                                $localSkill->fill([
-                                    'title'      => Str::upper(trim($cloudSkill['title'])),
-                                    'details'    => $cloudSkill['details'] ?? null,
-                                    'status'     => $cloudSkill['status'] ?? true,
-                                    'created_at' => $cloudSkill['created_at'] ?? now(),
-                                    'updated_at' => $cloudSkill['updated_at'] ?? now(),
-                                ]);
-                                $localSkill->save();
-                                $skillCount++;
-                            }
-                        }
-                        if ($skillCount > 0) $summary[] = "{$skillCount} skills";
+            //             // 2. Sync Skills
+            //             $cloudSkills = $response->json('skills', []);
+            //             $skillCount = 0;
+            //             foreach ($cloudSkills as $cloudSkill) {
+            //                 if (class_exists(Skill::class)) {
+            //                     $localSkill = Skill::find($cloudSkill['id']);
+            //                     if (!$localSkill) {
+            //                         $localSkill = new Skill();
+            //                         $localSkill->id = $cloudSkill['id'];
+            //                     }
+            //                     $localSkill->fill([
+            //                         'title'      => Str::upper(trim($cloudSkill['title'])),
+            //                         'details'    => $cloudSkill['details'] ?? null,
+            //                         'status'     => $cloudSkill['status'] ?? true,
+            //                         'created_at' => $cloudSkill['created_at'] ?? now(),
+            //                         'updated_at' => $cloudSkill['updated_at'] ?? now(),
+            //                     ]);
+            //                     $localSkill->save();
+            //                     $skillCount++;
+            //                 }
+            //             }
+            //             if ($skillCount > 0) $summary[] = "{$skillCount} skills";
 
-                        // 3. Sync Projects
-                        $cloudProjects = $response->json('projects', []);
-                        $projectCount = 0;
-                        foreach ($cloudProjects as $cloudProject) {
-                            if (class_exists(Project::class)) {
-                                $code = trim($cloudProject['project_code']);
-                                $normalizedCode = Str::upper(preg_replace('/\s+/', '', $code));
+            //             // 3. Sync Projects
+            //             $cloudProjects = $response->json('projects', []);
+            //             $projectCount = 0;
+            //             foreach ($cloudProjects as $cloudProject) {
+            //                 if (class_exists(Project::class)) {
+            //                     $code = trim($cloudProject['project_code']);
+            //                     $normalizedCode = Str::upper(preg_replace('/\s+/', '', $code));
 
-                                $localProject = Project::whereRaw("UPPER(REPLACE(project_code, ' ', '')) = ?", [$normalizedCode])->first();
+            //                     $localProject = Project::whereRaw("UPPER(REPLACE(project_code, ' ', '')) = ?", [$normalizedCode])->first();
 
-                                if (!$localProject) {
-                                    Project::create([
-                                        'project_code' => Str::upper($code),
-                                        'name'         => Str::upper($cloudProject['name'] ?? ''),
-                                        'datecovered'  => Str::upper($cloudProject['datecovered'] ?? ''),
-                                        'scope'        => Str::upper($cloudProject['scope'] ?? ''),
-                                        'address'      => Str::upper($cloudProject['address'] ?? ''),
-                                        'image'        => $cloudProject['image'] ?? null,
-                                        'status'       => $cloudProject['status'] ?? true,
-                                        'created_at'   => $cloudProject['created_at'] ?? now(),
-                                        'updated_at'   => $cloudProject['updated_at'] ?? now(),
-                                    ]);
-                                } else {
-                                    $localProject->update([
-                                        'name'         => Str::upper($cloudProject['name'] ?? ''),
-                                        'datecovered'  => Str::upper($cloudProject['datecovered'] ?? ''),
-                                        'scope'        => Str::upper($cloudProject['scope'] ?? ''),
-                                        'address'      => Str::upper($cloudProject['address'] ?? ''),
-                                        'image'        => $cloudProject['image'] ?? null,
-                                        'status'       => $cloudProject['status'] ?? true,
-                                        'updated_at'   => $cloudProject['updated_at'] ?? now(),
-                                    ]);
-                                }
-                                $projectCount++;
-                            }
-                        }
-                        if ($projectCount > 0) $summary[] = "{$projectCount} projects";
+            //                     if (!$localProject) {
+            //                         Project::create([
+            //                             'project_code' => Str::upper($code),
+            //                             'name'         => Str::upper($cloudProject['name'] ?? ''),
+            //                             'datecovered'  => Str::upper($cloudProject['datecovered'] ?? ''),
+            //                             'scope'        => Str::upper($cloudProject['scope'] ?? ''),
+            //                             'address'      => Str::upper($cloudProject['address'] ?? ''),
+            //                             'image'        => $cloudProject['image'] ?? null,
+            //                             'status'       => $cloudProject['status'] ?? true,
+            //                             'created_at'   => $cloudProject['created_at'] ?? now(),
+            //                             'updated_at'   => $cloudProject['updated_at'] ?? now(),
+            //                         ]);
+            //                     } else {
+            //                         $localProject->update([
+            //                             'name'         => Str::upper($cloudProject['name'] ?? ''),
+            //                             'datecovered'  => Str::upper($cloudProject['datecovered'] ?? ''),
+            //                             'scope'        => Str::upper($cloudProject['scope'] ?? ''),
+            //                             'address'      => Str::upper($cloudProject['address'] ?? ''),
+            //                             'image'        => $cloudProject['image'] ?? null,
+            //                             'status'       => $cloudProject['status'] ?? true,
+            //                             'updated_at'   => $cloudProject['updated_at'] ?? now(),
+            //                         ]);
+            //                     }
+            //                     $projectCount++;
+            //                 }
+            //             }
+            //             if ($projectCount > 0) $summary[] = "{$projectCount} projects";
 
-                        // 4. Sync Categories
-                        $cloudCategories = $response->json('categories', []);
-                        $catCount = 0;
-                        foreach ($cloudCategories as $cloudCategory) {
-                            if (class_exists(Category::class)) {
-                                $localCategory = \App\Models\Category::find($cloudCategory['id']);
-                                if (!$localCategory) {
-                                    $localCategory = new \App\Models\Category();
-                                    $localCategory->id = $cloudCategory['id'];
-                                }
-                                $localCategory->fill([
-                                    'cat'         => $cloudCategory['cat'] ?? null,
-                                    'name'        => Str::upper($cloudCategory['name'] ?? ''),
-                                    'description' => $cloudCategory['description'] ?? null,
-                                    'status'      => $cloudCategory['status'] ?? true,
-                                    'created_at'  => $cloudCategory['created_at'] ?? now(),
-                                    'updated_at'  => $cloudCategory['updated_at'] ?? now(),
-                                ]);
-                                $localCategory->save();
-                                $catCount++;
-                            }
-                        }
-                        if ($catCount > 0) $summary[] = "{$catCount} categories";
+            //             // 4. Sync Categories
+            //             $cloudCategories = $response->json('categories', []);
+            //             $catCount = 0;
+            //             foreach ($cloudCategories as $cloudCategory) {
+            //                 if (class_exists(Category::class)) {
+            //                     $localCategory = \App\Models\Category::find($cloudCategory['id']);
+            //                     if (!$localCategory) {
+            //                         $localCategory = new \App\Models\Category();
+            //                         $localCategory->id = $cloudCategory['id'];
+            //                     }
+            //                     $localCategory->fill([
+            //                         'cat'         => $cloudCategory['cat'] ?? null,
+            //                         'name'        => Str::upper($cloudCategory['name'] ?? ''),
+            //                         'description' => $cloudCategory['description'] ?? null,
+            //                         'status'      => $cloudCategory['status'] ?? true,
+            //                         'created_at'  => $cloudCategory['created_at'] ?? now(),
+            //                         'updated_at'  => $cloudCategory['updated_at'] ?? now(),
+            //                     ]);
+            //                     $localCategory->save();
+            //                     $catCount++;
+            //                 }
+            //             }
+            //             if ($catCount > 0) $summary[] = "{$catCount} categories";
 
-                        // 5. Sync Gov Deductions
-                        $cloudGov = $response->json('gov_deductions', []);
-                        $govCount = 0;
-                        foreach ($cloudGov as $gov) {
-                            if (class_exists(GovDeduction::class)) {
-                                $localGov = GovDeduction::find($gov['id']);
-                                if (!$localGov) {
-                                    $localGov = new GovDeduction();
-                                    $localGov->id = $gov['id'];
-                                }
-                                $localGov->fill([
-                                    'title'        => Str::upper(trim($gov['title'])),
-                                    'date_started' => !empty($gov['date_started']) ? Carbon::parse($gov['date_started'])->format('Y-m-d') : null,
-                                    'date_ended'   => !empty($gov['date_ended']) ? Carbon::parse($gov['date_ended'])->format('Y-m-d') : null,
-                                    'amount'       => $gov['amount'] ?? 0,
-                                    'status'       => $gov['status'] ?? true,
-                                    'created_at'   => $gov['created_at'] ?? now(),
-                                    'updated_at'   => $gov['updated_at'] ?? now(),
-                                ]);
-                                $localGov->save();
-                                $govCount++;
-                            }
-                        }
-                        if ($govCount > 0) $summary[] = "{$govCount} gov deductions";
+            //             // 5. Sync Gov Deductions
+            //             $cloudGov = $response->json('gov_deductions', []);
+            //             $govCount = 0;
+            //             foreach ($cloudGov as $gov) {
+            //                 if (class_exists(GovDeduction::class)) {
+            //                     $localGov = GovDeduction::find($gov['id']);
+            //                     if (!$localGov) {
+            //                         $localGov = new GovDeduction();
+            //                         $localGov->id = $gov['id'];
+            //                     }
+            //                     $localGov->fill([
+            //                         'title'        => Str::upper(trim($gov['title'])),
+            //                         'date_started' => !empty($gov['date_started']) ? Carbon::parse($gov['date_started'])->format('Y-m-d') : null,
+            //                         'date_ended'   => !empty($gov['date_ended']) ? Carbon::parse($gov['date_ended'])->format('Y-m-d') : null,
+            //                         'amount'       => $gov['amount'] ?? 0,
+            //                         'status'       => $gov['status'] ?? true,
+            //                         'created_at'   => $gov['created_at'] ?? now(),
+            //                         'updated_at'   => $gov['updated_at'] ?? now(),
+            //                     ]);
+            //                     $localGov->save();
+            //                     $govCount++;
+            //                 }
+            //             }
+            //             if ($govCount > 0) $summary[] = "{$govCount} gov deductions";
 
-                        // 6. Sync Holidays
-                        $cloudHolidays = $response->json('holidays', []);
-                        $holidayCount = 0;
-                        foreach ($cloudHolidays as $holiday) {
-                            if (class_exists(Holiday::class)) {
-                                $localHoliday = Holiday::find($holiday['id']);
-                                if (!$localHoliday) {
-                                    $localHoliday = new Holiday();
-                                    $localHoliday->id = $holiday['id'];
-                                }
-                                $localHoliday->fill([
-                                    'type'       => Str::upper(trim($holiday['type'])),
-                                    'percentage' => $holiday['percentage'] ?? 0,
-                                    'details'    => $holiday['details'] ?? null,
-                                    'status'     => $holiday['status'] ?? true,
-                                    'created_at' => $holiday['created_at'] ?? now(),
-                                    'updated_at' => $holiday['updated_at'] ?? now(),
-                                ]);
-                                $localHoliday->save();
-                                $holidayCount++;
-                            }
-                        }
-                        if ($holidayCount > 0) $summary[] = "{$holidayCount} holidays";
+            //             // 6. Sync Holidays
+            //             $cloudHolidays = $response->json('holidays', []);
+            //             $holidayCount = 0;
+            //             foreach ($cloudHolidays as $holiday) {
+            //                 if (class_exists(Holiday::class)) {
+            //                     $localHoliday = Holiday::find($holiday['id']);
+            //                     if (!$localHoliday) {
+            //                         $localHoliday = new Holiday();
+            //                         $localHoliday->id = $holiday['id'];
+            //                     }
+            //                     $localHoliday->fill([
+            //                         'type'       => Str::upper(trim($holiday['type'])),
+            //                         'percentage' => $holiday['percentage'] ?? 0,
+            //                         'details'    => $holiday['details'] ?? null,
+            //                         'status'     => $holiday['status'] ?? true,
+            //                         'created_at' => $holiday['created_at'] ?? now(),
+            //                         'updated_at' => $holiday['updated_at'] ?? now(),
+            //                     ]);
+            //                     $localHoliday->save();
+            //                     $holidayCount++;
+            //                 }
+            //             }
+            //             if ($holidayCount > 0) $summary[] = "{$holidayCount} holidays";
 
-                        // 7. Sync Other Deductions
-                        $cloudOther = $response->json('other_deductions', []);
-                        $otherCount = 0;
-                        foreach ($cloudOther as $other) {
-                            if (class_exists(OtherDeduction::class)) {
-                                $localOther = OtherDeduction::find($other['id']);
-                                if (!$localOther) {
-                                    $localOther = new OtherDeduction();
-                                    $localOther->id = $other['id'];
-                                }
-                                $localOther->fill([
-                                    'title'       => Str::upper(trim($other['title'])),
-                                    'description' => $other['description'] ?? null,
-                                    'status'      => $other['status'] ?? true,
-                                    'created_at'  => $other['created_at'] ?? now(),
-                                    'updated_at'  => $other['updated_at'] ?? now(),
-                                ]);
-                                $localOther->save();
-                                $otherCount++;
-                            }
-                        }
-                        if ($otherCount > 0) $summary[] = "{$otherCount} other deductions";
+            //             // 7. Sync Other Deductions
+            //             $cloudOther = $response->json('other_deductions', []);
+            //             $otherCount = 0;
+            //             foreach ($cloudOther as $other) {
+            //                 if (class_exists(OtherDeduction::class)) {
+            //                     $localOther = OtherDeduction::find($other['id']);
+            //                     if (!$localOther) {
+            //                         $localOther = new OtherDeduction();
+            //                         $localOther->id = $other['id'];
+            //                     }
+            //                     $localOther->fill([
+            //                         'title'       => Str::upper(trim($other['title'])),
+            //                         'description' => $other['description'] ?? null,
+            //                         'status'      => $other['status'] ?? true,
+            //                         'created_at'  => $other['created_at'] ?? now(),
+            //                         'updated_at'  => $other['updated_at'] ?? now(),
+            //                     ]);
+            //                     $localOther->save();
+            //                     $otherCount++;
+            //                 }
+            //             }
+            //             if ($otherCount > 0) $summary[] = "{$otherCount} other deductions";
 
-                        // 8. Sync Employees
-                        $cloudEmployees = $response->json('employees', []);
-                        $empCount = 0;
-                        foreach ($cloudEmployees as $emp) {
-                            if (class_exists(Employee::class)) {
-                                $localEmp = Employee::where('employeeid', $emp['employeeid'])->first();
+            //             // 8. Sync Employees
+            //             $cloudEmployees = $response->json('employees', []);
+            //             $empCount = 0;
+            //             foreach ($cloudEmployees as $emp) {
+            //                 if (class_exists(Employee::class)) {
+            //                     $localEmp = Employee::where('employeeid', $emp['employeeid'])->first();
 
-                                $data = [
-                                    'firstname'     => Str::upper($emp['firstname'] ?? ''),
-                                    'middlename'    => Str::upper($emp['middlename'] ?? ''),
-                                    'lastname'      => Str::upper($emp['lastname'] ?? ''),
-                                    'status'        => $emp['status'] ?? true,
-                                    'empstatus'     => $emp['empstatus'] ?? null,
-                                    'mobile'        => $emp['mobile'] ?? null,
-                                    'email'         => $emp['email'] ?? null,
-                                    'birthdate'     => !empty($emp['birthdate']) ? Carbon::parse($emp['birthdate'])->format('Y-m-d') : null,
-                                    'sex'           => $emp['sex'] ?? null,
-                                    'address'       => $emp['address'] ?? null,
-                                    'datehired'     => !empty($emp['datehired']) ? Carbon::parse($emp['datehired'])->format('Y-m-d') : null,
-                                    'employeetype'  => $emp['employeetype'] ?? null,
-                                    'dateseperated' => !empty($emp['dateseperated']) ? Carbon::parse($emp['dateseperated'])->format('Y-m-d') : null,
-                                    'skill_id'      => $emp['skill_id'] ?? null,
-                                    'project_id'    => $emp['project_id'] ?? null,
-                                    'partners'      => $emp['partners'] ?? null,
-                                ];
+            //                     $data = [
+            //                         'firstname'     => Str::upper($emp['firstname'] ?? ''),
+            //                         'middlename'    => Str::upper($emp['middlename'] ?? ''),
+            //                         'lastname'      => Str::upper($emp['lastname'] ?? ''),
+            //                         'status'        => $emp['status'] ?? true,
+            //                         'empstatus'     => $emp['empstatus'] ?? null,
+            //                         'mobile'        => $emp['mobile'] ?? null,
+            //                         'email'         => $emp['email'] ?? null,
+            //                         'birthdate'     => !empty($emp['birthdate']) ? Carbon::parse($emp['birthdate'])->format('Y-m-d') : null,
+            //                         'sex'           => $emp['sex'] ?? null,
+            //                         'address'       => $emp['address'] ?? null,
+            //                         'datehired'     => !empty($emp['datehired']) ? Carbon::parse($emp['datehired'])->format('Y-m-d') : null,
+            //                         'employeetype'  => $emp['employeetype'] ?? null,
+            //                         'dateseperated' => !empty($emp['dateseperated']) ? Carbon::parse($emp['dateseperated'])->format('Y-m-d') : null,
+            //                         'skill_id'      => $emp['skill_id'] ?? null,
+            //                         'project_id'    => $emp['project_id'] ?? null,
+            //                         'partners'      => $emp['partners'] ?? null,
+            //                     ];
 
-                                if (!$localEmp) {
-                                    Employee::create(array_merge(['employeeid' => $emp['employeeid']], $data));
-                                } else {
-                                    $localEmp->update($data);
-                                }
-                                $empCount++;
-                            }
-                        }
-                        if ($empCount > 0) $summary[] = "{$empCount} employees";
+            //                     if (!$localEmp) {
+            //                         Employee::create(array_merge(['employeeid' => $emp['employeeid']], $data));
+            //                     } else {
+            //                         $localEmp->update($data);
+            //                     }
+            //                     $empCount++;
+            //                 }
+            //             }
+            //             if ($empCount > 0) $summary[] = "{$empCount} employees";
 
-                        // 9. Sync Employee Project Histories
-                        $cloudHistories = $response->json('employee_project_histories', []);
-                        $histCount = 0;
-                        foreach ($cloudHistories as $hist) {
-                            if (class_exists(EmployeeProjectHistory::class)) {
-                                $dateStarted = !empty($hist['datestarted']) ? Carbon::parse($hist['datestarted'])->format('Y-m-d') : null;
-                                $localHist = EmployeeProjectHistory::where('employeeid', $hist['employeeid'])
-                                    ->where('projectid', $hist['projectid'])
-                                    ->where('datestarted', $dateStarted)
-                                    ->first();
+            //             // 9. Sync Employee Project Histories
+            //             $cloudHistories = $response->json('employee_project_histories', []);
+            //             $histCount = 0;
+            //             foreach ($cloudHistories as $hist) {
+            //                 if (class_exists(EmployeeProjectHistory::class)) {
+            //                     $dateStarted = !empty($hist['datestarted']) ? Carbon::parse($hist['datestarted'])->format('Y-m-d') : null;
+            //                     $localHist = EmployeeProjectHistory::where('employeeid', $hist['employeeid'])
+            //                         ->where('projectid', $hist['projectid'])
+            //                         ->where('datestarted', $dateStarted)
+            //                         ->first();
 
-                                $data = [
-                                    'employeetype'    => $hist['employeetype'] ?? null,
-                                    'employee_status' => $hist['employee_status'] ?? null,
-                                    'dateended'       => !empty($hist['dateended']) ? Carbon::parse($hist['dateended'])->format('Y-m-d') : null,
-                                    'status'          => $hist['status'] ?? true,
-                                ];
+            //                     $data = [
+            //                         'employeetype'    => $hist['employeetype'] ?? null,
+            //                         'employee_status' => $hist['employee_status'] ?? null,
+            //                         'dateended'       => !empty($hist['dateended']) ? Carbon::parse($hist['dateended'])->format('Y-m-d') : null,
+            //                         'status'          => $hist['status'] ?? true,
+            //                     ];
 
-                                if (!$localHist) {
-                                    EmployeeProjectHistory::create(array_merge([
-                                        'employeeid'  => $hist['employeeid'],
-                                        'projectid'   => $hist['projectid'],
-                                        'datestarted' => $dateStarted,
-                                    ], $data));
-                                } else {
-                                    $localHist->update($data);
-                                }
-                                $histCount++;
-                            }
-                        }
-                        if ($histCount > 0) $summary[] = "{$histCount} histories";
+            //                     if (!$localHist) {
+            //                         EmployeeProjectHistory::create(array_merge([
+            //                             'employeeid'  => $hist['employeeid'],
+            //                             'projectid'   => $hist['projectid'],
+            //                             'datestarted' => $dateStarted,
+            //                         ], $data));
+            //                     } else {
+            //                         $localHist->update($data);
+            //                     }
+            //                     $histCount++;
+            //                 }
+            //             }
+            //             if ($histCount > 0) $summary[] = "{$histCount} histories";
 
-                        // 10. Sync Earnings
-                        $cloudEarnings = $response->json('earnings', []);
-                        $earnCount = 0;
-                        foreach ($cloudEarnings as $earn) {
-                            if (class_exists(Earnings::class)) {
-                                $localEarn = Earnings::where('employee_id', $earn['employee_id'])
-                                    ->where('title', $earn['title'])
-                                    ->first();
+            //             // 10. Sync Earnings
+            //             $cloudEarnings = $response->json('earnings', []);
+            //             $earnCount = 0;
+            //             foreach ($cloudEarnings as $earn) {
+            //                 if (class_exists(Earnings::class)) {
+            //                     $localEarn = Earnings::where('employee_id', $earn['employee_id'])
+            //                         ->where('title', $earn['title'])
+            //                         ->first();
 
-                                $data = [
-                                    'amount'    => $earn['amount'] ?? 0,
-                                    'status'    => $earn['status'] ?? true,
-                                    'hierarchy' => $earn['hierarchy'] ?? null,
-                                    'frequency' => $earn['frequency'] ?? null,
-                                ];
+            //                     $data = [
+            //                         'amount'    => $earn['amount'] ?? 0,
+            //                         'status'    => $earn['status'] ?? true,
+            //                         'hierarchy' => $earn['hierarchy'] ?? null,
+            //                         'frequency' => $earn['frequency'] ?? null,
+            //                     ];
 
-                                if (!$localEarn) {
-                                    Earnings::create(array_merge([
-                                        'employee_id' => $earn['employee_id'],
-                                        'title'       => $earn['title'],
-                                    ], $data));
-                                } else {
-                                    $localEarn->update($data);
-                                }
-                                $earnCount++;
-                            }
-                        }
-                        if ($earnCount > 0) $summary[] = "{$earnCount} earnings";
+            //                     if (!$localEarn) {
+            //                         Earnings::create(array_merge([
+            //                             'employee_id' => $earn['employee_id'],
+            //                             'title'       => $earn['title'],
+            //                         ], $data));
+            //                     } else {
+            //                         $localEarn->update($data);
+            //                     }
+            //                     $earnCount++;
+            //                 }
+            //             }
+            //             if ($earnCount > 0) $summary[] = "{$earnCount} earnings";
 
-                        // 11. Sync Employee Schedules
-                        $cloudSchedules = $response->json('emp_schedule', []);
-                        $schedCount = 0;
-                        foreach ($cloudSchedules as $sched) {
-                            if (class_exists(EmpSchedule::class)) {
-                                $localSched = isset($sched['id']) ? EmpSchedule::find($sched['id']) : null;
+            //             // 11. Sync Employee Schedules
+            //             $cloudSchedules = $response->json('emp_schedule', []);
+            //             $schedCount = 0;
+            //             foreach ($cloudSchedules as $sched) {
+            //                 if (class_exists(EmpSchedule::class)) {
+            //                     $localSched = isset($sched['id']) ? EmpSchedule::find($sched['id']) : null;
 
-                                if (!$localSched) {
-                                    $localSched = new EmpSchedule();
-                                    if (isset($sched['id'])) {
-                                        $localSched->id = $sched['id'];
-                                    }
-                                }
+            //                     if (!$localSched) {
+            //                         $localSched = new EmpSchedule();
+            //                         if (isset($sched['id'])) {
+            //                             $localSched->id = $sched['id'];
+            //                         }
+            //                     }
 
-                                $localSched->fill([
-                                    'employeeid'   => $sched['employeeid'] ?? null,
-                                    'timein'       => $sched['timein'] ?? null,
-                                    'timeout'      => $sched['timeout'] ?? null,
-                                    'status'       => $sched['status'] ?? true,
-                                    'workingHours' => $sched['workingHours'] ?? null,
-                                ]);
+            //                     $localSched->fill([
+            //                         'employeeid'   => $sched['employeeid'] ?? null,
+            //                         'timein'       => $sched['timein'] ?? null,
+            //                         'timeout'      => $sched['timeout'] ?? null,
+            //                         'status'       => $sched['status'] ?? true,
+            //                         'workingHours' => $sched['workingHours'] ?? null,
+            //                     ]);
 
-                                $localSched->save();
-                                $schedCount++;
-                            }
-                        }
-                        if ($schedCount > 0) $summary[] = "{$schedCount} employee schedules";
+            //                     $localSched->save();
+            //                     $schedCount++;
+            //                 }
+            //             }
+            //             if ($schedCount > 0) $summary[] = "{$schedCount} employee schedules";
 
-                        // 12. Sync Facial Profiles
-                        $cloudProfiles = $response->json('facial_profiles', []);
-                        $profileCount = 0;
-                        foreach ($cloudProfiles as $profile) {
-                            if (class_exists(FacialProfile::class)) {
-                                $localProfile = FacialProfile::where('employee_id', $profile['employee_id'])->first();
-                                $descriptor = is_string($profile['face_descriptor']) ? json_decode($profile['face_descriptor'], true) : $profile['face_descriptor'];
+            //             // 12. Sync Facial Profiles
+            //             $cloudProfiles = $response->json('facial_profiles', []);
+            //             $profileCount = 0;
+            //             foreach ($cloudProfiles as $profile) {
+            //                 if (class_exists(FacialProfile::class)) {
+            //                     $localProfile = FacialProfile::where('employee_id', $profile['employee_id'])->first();
+            //                     $descriptor = is_string($profile['face_descriptor']) ? json_decode($profile['face_descriptor'], true) : $profile['face_descriptor'];
 
-                                if (!$localProfile) {
-                                    FacialProfile::create([
-                                        'employee_id'     => $profile['employee_id'],
-                                        'face_descriptor' => $descriptor,
-                                    ]);
-                                } else {
-                                    $localProfile->update([
-                                        'face_descriptor' => $descriptor,
-                                    ]);
-                                }
-                                $profileCount++;
-                            }
-                        }
-                        if ($profileCount > 0) $summary[] = "{$profileCount} facial profiles";
+            //                     if (!$localProfile) {
+            //                         FacialProfile::create([
+            //                             'employee_id'     => $profile['employee_id'],
+            //                             'face_descriptor' => $descriptor,
+            //                         ]);
+            //                     } else {
+            //                         $localProfile->update([
+            //                             'face_descriptor' => $descriptor,
+            //                         ]);
+            //                     }
+            //                     $profileCount++;
+            //                 }
+            //             }
+            //             if ($profileCount > 0) $summary[] = "{$profileCount} facial profiles";
 
-                        // 13. Sync Date Periods
-                        $cloudPeriods = $response->json('date_periods', []);
-                        $periodCount = 0;
-                        foreach ($cloudPeriods as $period) {
-                            if (class_exists(DatePeriod::class)) {
-                                $localPeriod = DatePeriod::find($period['id']);
-                                if (!$localPeriod) {
-                                    $localPeriod = new DatePeriod();
-                                    $localPeriod->id = $period['id'];
-                                }
-                                $localPeriod->fill([
-                                    'employeetype'  => $period['employeetype'] ?? null,
-                                    'category_id'   => $period['category_id'] ?? null,
-                                    'code'          => $period['code'] ?? null,
-                                    'datefrom'      => !empty($period['datefrom']) ? Carbon::parse($period['datefrom'])->format('Y-m-d') : null,
-                                    'dateto'        => !empty($period['dateto']) ? Carbon::parse($period['dateto'])->format('Y-m-d') : null,
-                                    'status'        => $period['status'] ?? true,
-                                    'overtime_rate' => $period['overtime_rate'] ?? 0,
-                                    'partners'      => $period['partners'] ?? null,
-                                    'projectid'     => $period['projectid'] ?? null,
-                                ]);
-                                $localPeriod->save();
-                                $periodCount++;
-                            }
-                        }
-                        if ($periodCount > 0) $summary[] = "{$periodCount} date periods";
+            //             // 13. Sync Date Periods
+            //             $cloudPeriods = $response->json('date_periods', []);
+            //             $periodCount = 0;
+            //             foreach ($cloudPeriods as $period) {
+            //                 if (class_exists(DatePeriod::class)) {
+            //                     $localPeriod = DatePeriod::find($period['id']);
+            //                     if (!$localPeriod) {
+            //                         $localPeriod = new DatePeriod();
+            //                         $localPeriod->id = $period['id'];
+            //                     }
+            //                     $localPeriod->fill([
+            //                         'employeetype'  => $period['employeetype'] ?? null,
+            //                         'category_id'   => $period['category_id'] ?? null,
+            //                         'code'          => $period['code'] ?? null,
+            //                         'datefrom'      => !empty($period['datefrom']) ? Carbon::parse($period['datefrom'])->format('Y-m-d') : null,
+            //                         'dateto'        => !empty($period['dateto']) ? Carbon::parse($period['dateto'])->format('Y-m-d') : null,
+            //                         'status'        => $period['status'] ?? true,
+            //                         'overtime_rate' => $period['overtime_rate'] ?? 0,
+            //                         'partners'      => $period['partners'] ?? null,
+            //                         'projectid'     => $period['projectid'] ?? null,
+            //                     ]);
+            //                     $localPeriod->save();
+            //                     $periodCount++;
+            //                 }
+            //             }
+            //             if ($periodCount > 0) $summary[] = "{$periodCount} date periods";
 
-                        // 14. Sync Year End Reports
-                        $cloudReports = $response->json('year_end_reports', []);
-                        $reportCount = 0;
-                        foreach ($cloudReports as $report) {
-                            if (class_exists(YearEndReport::class)) {
-                                $localReport = YearEndReport::find($report['id']);
-                                if (!$localReport) {
-                                    $localReport = new YearEndReport();
-                                    $localReport->id = $report['id'];
-                                }
-                                $localReport->fill([
-                                    'code'       => $report['code'] ?? null,
-                                    'emptype'    => $report['emptype'] ?? null,
-                                    'empstatus'  => $report['empstatus'] ?? null,
-                                    'partners'   => $report['partners'] ?? null,
-                                    'projectid'  => $report['projectid'] ?? null,
-                                    'status'     => $report['status'] ?? true,
-                                    'datefrom'   => !empty($report['datefrom']) ? Carbon::parse($report['datefrom'])->format('Y-m-d') : null,
-                                    'dateto'     => !empty($report['dateto']) ? Carbon::parse($report['dateto'])->format('Y-m-d') : null,
-                                    'rep_type'   => $report['rep_type'] ?? null,
-                                ]);
-                                $localReport->save();
-                                $reportCount++;
-                            }
-                        }
-                        if ($reportCount > 0) $summary[] = "{$reportCount} year-end reports";
+            //             // 14. Sync Year End Reports
+            //             $cloudReports = $response->json('year_end_reports', []);
+            //             $reportCount = 0;
+            //             foreach ($cloudReports as $report) {
+            //                 if (class_exists(YearEndReport::class)) {
+            //                     $localReport = YearEndReport::find($report['id']);
+            //                     if (!$localReport) {
+            //                         $localReport = new YearEndReport();
+            //                         $localReport->id = $report['id'];
+            //                     }
+            //                     $localReport->fill([
+            //                         'code'       => $report['code'] ?? null,
+            //                         'emptype'    => $report['emptype'] ?? null,
+            //                         'empstatus'  => $report['empstatus'] ?? null,
+            //                         'partners'   => $report['partners'] ?? null,
+            //                         'projectid'  => $report['projectid'] ?? null,
+            //                         'status'     => $report['status'] ?? true,
+            //                         'datefrom'   => !empty($report['datefrom']) ? Carbon::parse($report['datefrom'])->format('Y-m-d') : null,
+            //                         'dateto'     => !empty($report['dateto']) ? Carbon::parse($report['dateto'])->format('Y-m-d') : null,
+            //                         'rep_type'   => $report['rep_type'] ?? null,
+            //                     ]);
+            //                     $localReport->save();
+            //                     $reportCount++;
+            //                 }
+            //             }
+            //             if ($reportCount > 0) $summary[] = "{$reportCount} year-end reports";
 
-                        // 15. Sync Activity Logs
-                        $cloudActivity = $response->json('activity_logs', []);
-                        $actCount = 0;
-                        foreach ($cloudActivity as $act) {
-                            if (class_exists(ActivityLog::class)) {
-                                ActivityLog::firstOrCreate(
-                                    ['user_id' => $act['user_id'], 'activity' => $act['activity'], 'created_at' => $act['created_at'] ?? now()],
-                                    [
-                                        'module'    => $act['module'] ?? null,
-                                        'ipaddress' => $act['ipaddress'] ?? null,
-                                        'windows'   => $act['windows'] ?? null,
-                                    ]
-                                );
-                                $actCount++;
-                            }
-                        }
-                        if ($actCount > 0) $summary[] = "{$actCount} activity logs";
+            //             // 15. Sync Activity Logs
+            //             $cloudActivity = $response->json('activity_logs', []);
+            //             $actCount = 0;
+            //             foreach ($cloudActivity as $act) {
+            //                 if (class_exists(ActivityLog::class)) {
+            //                     ActivityLog::firstOrCreate(
+            //                         ['user_id' => $act['user_id'], 'activity' => $act['activity'], 'created_at' => $act['created_at'] ?? now()],
+            //                         [
+            //                             'module'    => $act['module'] ?? null,
+            //                             'ipaddress' => $act['ipaddress'] ?? null,
+            //                             'windows'   => $act['windows'] ?? null,
+            //                         ]
+            //                     );
+            //                     $actCount++;
+            //                 }
+            //             }
+            //             if ($actCount > 0) $summary[] = "{$actCount} activity logs";
 
-                        // 16. Sync Adjustments
-                        $cloudAdj = $response->json('adjustments', []);
-                        $adjCount = 0;
-                        foreach ($cloudAdj as $adj) {
-                            if (class_exists(Adjustment::class)) {
-                                $localAdj = Adjustment::where('employee_id', $adj['employee_id'])
-                                    ->where('date_period_id', $adj['date_period_id'])
-                                    ->where('adjustment_id', $adj['adjustment_id'])
-                                    ->first();
+            //             // 16. Sync Adjustments
+            //             $cloudAdj = $response->json('adjustments', []);
+            //             $adjCount = 0;
+            //             foreach ($cloudAdj as $adj) {
+            //                 if (class_exists(Adjustment::class)) {
+            //                     $localAdj = Adjustment::where('employee_id', $adj['employee_id'])
+            //                         ->where('date_period_id', $adj['date_period_id'])
+            //                         ->where('adjustment_id', $adj['adjustment_id'])
+            //                         ->first();
 
-                                if (!$localAdj) {
-                                    Adjustment::create([
-                                        'employee_id'    => $adj['employee_id'],
-                                        'date_period_id' => $adj['date_period_id'],
-                                        'adjustment_id'  => $adj['adjustment_id'],
-                                        'amount'         => $adj['amount'] ?? 0,
-                                    ]);
-                                } else {
-                                    $localAdj->update(['amount' => $adj['amount'] ?? 0]);
-                                }
-                                $adjCount++;
-                            }
-                        }
-                        if ($adjCount > 0) $summary[] = "{$adjCount} adjustments";
+            //                     if (!$localAdj) {
+            //                         Adjustment::create([
+            //                             'employee_id'    => $adj['employee_id'],
+            //                             'date_period_id' => $adj['date_period_id'],
+            //                             'adjustment_id'  => $adj['adjustment_id'],
+            //                             'amount'         => $adj['amount'] ?? 0,
+            //                         ]);
+            //                     } else {
+            //                         $localAdj->update(['amount' => $adj['amount'] ?? 0]);
+            //                     }
+            //                     $adjCount++;
+            //                 }
+            //             }
+            //             if ($adjCount > 0) $summary[] = "{$adjCount} adjustments";
 
-                        // 17. Sync Gov Deduction Logs
-                        $cloudGovLogs = $response->json('gov_deduction_logs', []);
-                        $govLogCount = 0;
-                        foreach ($cloudGovLogs as $log) {
-                            if (class_exists(GovDeductionLog::class)) {
-                                $localLog = GovDeductionLog::where('gov_deduction_id', $log['gov_deduction_id'])
-                                    ->where('employee_id', $log['employee_id'])
-                                    ->where('date_period_id', $log['date_period_id'])
-                                    ->first();
+            //             // 17. Sync Gov Deduction Logs
+            //             $cloudGovLogs = $response->json('gov_deduction_logs', []);
+            //             $govLogCount = 0;
+            //             foreach ($cloudGovLogs as $log) {
+            //                 if (class_exists(GovDeductionLog::class)) {
+            //                     $localLog = GovDeductionLog::where('gov_deduction_id', $log['gov_deduction_id'])
+            //                         ->where('employee_id', $log['employee_id'])
+            //                         ->where('date_period_id', $log['date_period_id'])
+            //                         ->first();
 
-                                if (!$localLog) {
-                                    GovDeductionLog::create([
-                                        'gov_deduction_id' => $log['gov_deduction_id'],
-                                        'employee_id'      => $log['employee_id'],
-                                        'date_period_id'   => $log['date_period_id'],
-                                        'amount'           => $log['amount'] ?? 0,
-                                    ]);
-                                } else {
-                                    $localLog->update(['amount' => $log['amount'] ?? 0]);
-                                }
-                                $govLogCount++;
-                            }
-                        }
-                        if ($govLogCount > 0) $summary[] = "{$govLogCount} gov deduction logs";
+            //                     if (!$localLog) {
+            //                         GovDeductionLog::create([
+            //                             'gov_deduction_id' => $log['gov_deduction_id'],
+            //                             'employee_id'      => $log['employee_id'],
+            //                             'date_period_id'   => $log['date_period_id'],
+            //                             'amount'           => $log['amount'] ?? 0,
+            //                         ]);
+            //                     } else {
+            //                         $localLog->update(['amount' => $log['amount'] ?? 0]);
+            //                     }
+            //                     $govLogCount++;
+            //                 }
+            //             }
+            //             if ($govLogCount > 0) $summary[] = "{$govLogCount} gov deduction logs";
 
-                        // 18. Sync Other Deduction Logs
-                        $cloudOtherLogs = $response->json('other_deduction_logs', []);
-                        $otherLogCount = 0;
-                        foreach ($cloudOtherLogs as $log) {
-                            if (class_exists(OtherDeductionLog::class)) {
-                                $localLog = OtherDeductionLog::where('other_deduction_id', $log['other_deduction_id'])
-                                    ->where('employee_id', $log['employee_id'])
-                                    ->where('date_period_id', $log['date_period_id'])
-                                    ->first();
+            //             // 18. Sync Other Deduction Logs
+            //             $cloudOtherLogs = $response->json('other_deduction_logs', []);
+            //             $otherLogCount = 0;
+            //             foreach ($cloudOtherLogs as $log) {
+            //                 if (class_exists(OtherDeductionLog::class)) {
+            //                     $localLog = OtherDeductionLog::where('other_deduction_id', $log['other_deduction_id'])
+            //                         ->where('employee_id', $log['employee_id'])
+            //                         ->where('date_period_id', $log['date_period_id'])
+            //                         ->first();
 
-                                if (!$localLog) {
-                                    OtherDeductionLog::create([
-                                        'other_deduction_id' => $log['other_deduction_id'],
-                                        'employee_id'        => $log['employee_id'],
-                                        'date_period_id'     => $log['date_period_id'],
-                                        'amount'             => $log['amount'] ?? 0,
-                                    ]);
-                                } else {
-                                    $localLog->update(['amount' => $log['amount'] ?? 0]);
-                                }
-                                $otherLogCount++;
-                            }
-                        }
-                        if ($otherLogCount > 0) $summary[] = "{$otherLogCount} other deduction logs";
+            //                     if (!$localLog) {
+            //                         OtherDeductionLog::create([
+            //                             'other_deduction_id' => $log['other_deduction_id'],
+            //                             'employee_id'        => $log['employee_id'],
+            //                             'date_period_id'     => $log['date_period_id'],
+            //                             'amount'             => $log['amount'] ?? 0,
+            //                         ]);
+            //                     } else {
+            //                         $localLog->update(['amount' => $log['amount'] ?? 0]);
+            //                     }
+            //                     $otherLogCount++;
+            //                 }
+            //             }
+            //             if ($otherLogCount > 0) $summary[] = "{$otherLogCount} other deduction logs";
 
-                        // 19. Sync Incentive Bonuses
-                        $cloudBonuses = $response->json('incentive_bonuses', []);
-                        $bonusCount = 0;
-                        foreach ($cloudBonuses as $bonus) {
-                            if (class_exists(IncentiveBonus::class)) {
-                                $localBonus = IncentiveBonus::where('employeeid', $bonus['employeeid'])
-                                    ->where('yearendrepid', $bonus['yearendrepid'])
-                                    ->first();
+            //             // 19. Sync Incentive Bonuses
+            //             $cloudBonuses = $response->json('incentive_bonuses', []);
+            //             $bonusCount = 0;
+            //             foreach ($cloudBonuses as $bonus) {
+            //                 if (class_exists(IncentiveBonus::class)) {
+            //                     $localBonus = IncentiveBonus::where('employeeid', $bonus['employeeid'])
+            //                         ->where('yearendrepid', $bonus['yearendrepid'])
+            //                         ->first();
 
-                                $data = [
-                                    'status'   => $bonus['status'] ?? true,
-                                    'earnings' => $bonus['earnings'] ?? 0,
-                                ];
+            //                     $data = [
+            //                         'status'   => $bonus['status'] ?? true,
+            //                         'earnings' => $bonus['earnings'] ?? 0,
+            //                     ];
 
-                                if (!$localBonus) {
-                                    IncentiveBonus::create(array_merge([
-                                        'employeeid'   => $bonus['employeeid'],
-                                        'yearendrepid' => $bonus['yearendrepid'],
-                                    ], $data));
-                                } else {
-                                    $localBonus->update($data);
-                                }
-                                $bonusCount++;
-                            }
-                        }
-                        if ($bonusCount > 0) $summary[] = "{$bonusCount} incentive bonuses";
+            //                     if (!$localBonus) {
+            //                         IncentiveBonus::create(array_merge([
+            //                             'employeeid'   => $bonus['employeeid'],
+            //                             'yearendrepid' => $bonus['yearendrepid'],
+            //                         ], $data));
+            //                     } else {
+            //                         $localBonus->update($data);
+            //                     }
+            //                     $bonusCount++;
+            //                 }
+            //             }
+            //             if ($bonusCount > 0) $summary[] = "{$bonusCount} incentive bonuses";
 
-                        // 20. Sync Thirteenth Months
-                        $cloudThirteenth = $response->json('thirteenth_months', []);
-                        $tmCount = 0;
-                        foreach ($cloudThirteenth as $tm) {
-                            if (class_exists(ThirteenthMonth::class)) {
-                                $localTm = ThirteenthMonth::where('employeeid', $tm['employeeid'])
-                                    ->where('periodid', $tm['periodid'])
-                                    ->first();
+            //             // 20. Sync Thirteenth Months
+            //             $cloudThirteenth = $response->json('thirteenth_months', []);
+            //             $tmCount = 0;
+            //             foreach ($cloudThirteenth as $tm) {
+            //                 if (class_exists(ThirteenthMonth::class)) {
+            //                     $localTm = ThirteenthMonth::where('employeeid', $tm['employeeid'])
+            //                         ->where('periodid', $tm['periodid'])
+            //                         ->first();
 
-                                $data = [
-                                    'earnings'     => $tm['earnings'] ?? 0,
-                                    'partners'     => $tm['partners'] ?? null,
-                                    'yearendrepid' => $tm['yearendrepid'] ?? null,
-                                    'project'      => $tm['project'] ?? null,
-                                    'allowance'    => $tm['allowance'] ?? 0,
-                                    'datestart'    => !empty($tm['datestart']) ? Carbon::parse($tm['datestart'])->format('Y-m-d') : null,
-                                    'dateend'      => !empty($tm['dateend']) ? Carbon::parse($tm['dateend'])->format('Y-m-d') : null,
-                                    'yearendcode'  => $tm['yearendcode'] ?? null,
-                                    'status'       => $tm['status'] ?? true,
-                                ];
+            //                     $data = [
+            //                         'earnings'     => $tm['earnings'] ?? 0,
+            //                         'partners'     => $tm['partners'] ?? null,
+            //                         'yearendrepid' => $tm['yearendrepid'] ?? null,
+            //                         'project'      => $tm['project'] ?? null,
+            //                         'allowance'    => $tm['allowance'] ?? 0,
+            //                         'datestart'    => !empty($tm['datestart']) ? Carbon::parse($tm['datestart'])->format('Y-m-d') : null,
+            //                         'dateend'      => !empty($tm['dateend']) ? Carbon::parse($tm['dateend'])->format('Y-m-d') : null,
+            //                         'yearendcode'  => $tm['yearendcode'] ?? null,
+            //                         'status'       => $tm['status'] ?? true,
+            //                     ];
 
-                                if (!$localTm) {
-                                    ThirteenthMonth::create(array_merge([
-                                        'employeeid' => $tm['employeeid'],
-                                        'periodid'   => $tm['periodid'],
-                                    ], $data));
-                                } else {
-                                    $localTm->update($data);
-                                }
-                                $tmCount++;
-                            }
-                        }
-                        if ($tmCount > 0) $summary[] = "{$tmCount} thirteenth month records";
+            //                     if (!$localTm) {
+            //                         ThirteenthMonth::create(array_merge([
+            //                             'employeeid' => $tm['employeeid'],
+            //                             'periodid'   => $tm['periodid'],
+            //                         ], $data));
+            //                     } else {
+            //                         $localTm->update($data);
+            //                     }
+            //                     $tmCount++;
+            //                 }
+            //             }
+            //             if ($tmCount > 0) $summary[] = "{$tmCount} thirteenth month records";
 
-                        // 21. Sync User Permissions
-                        $cloudPermissions = $response->json('user_permissions', []);
-                        $permCount = 0;
-                        foreach ($cloudPermissions as $perm) {
-                            if (class_exists(UserPermission::class)) {
-                                UserPermission::firstOrCreate(
-                                    ['user_id' => $perm['user_id'], 'module' => $perm['module']]
-                                );
-                                $permCount++;
-                            }
-                        }
-                        if ($permCount > 0) $summary[] = "{$permCount} user permissions";
+            //             // 21. Sync User Permissions
+            //             $cloudPermissions = $response->json('user_permissions', []);
+            //             $permCount = 0;
+            //             foreach ($cloudPermissions as $perm) {
+            //                 if (class_exists(UserPermission::class)) {
+            //                     UserPermission::firstOrCreate(
+            //                         ['user_id' => $perm['user_id'], 'module' => $perm['module']]
+            //                     );
+            //                     $permCount++;
+            //                 }
+            //             }
+            //             if ($permCount > 0) $summary[] = "{$permCount} user permissions";
 
-                        // 22. Sync Payroll Reports
-                        $cloudPayrollReports = $response->json('payroll_reports', []);
-                        $prCount = 0;
-                        foreach ($cloudPayrollReports as $report) {
-                            if (class_exists(PayrollReport::class)) {
-                                $dateEntry = !empty($report['date_entry']) ? Carbon::parse($report['date_entry'])->format('Y-m-d') : null;
+            //             // 22. Sync Payroll Reports
+            //             $cloudPayrollReports = $response->json('payroll_reports', []);
+            //             $prCount = 0;
+            //             foreach ($cloudPayrollReports as $report) {
+            //                 if (class_exists(PayrollReport::class)) {
+            //                     $dateEntry = !empty($report['date_entry']) ? Carbon::parse($report['date_entry'])->format('Y-m-d') : null;
 
-                                $localReport = PayrollReport::where('dateperiod_id', $report['dateperiod_id'])
-                                    ->where('employee_id', $report['employee_id'])
-                                    ->where('date_entry', $dateEntry)
-                                    ->first();
+            //                     $localReport = PayrollReport::where('dateperiod_id', $report['dateperiod_id'])
+            //                         ->where('employee_id', $report['employee_id'])
+            //                         ->where('date_entry', $dateEntry)
+            //                         ->first();
 
-                                $data = [
-                                    'paytype'        => $report['paytype'] ?? null,
-                                    'overtime'       => $report['overtime'] ?? 0,
-                                    'acquired_hours' => $report['acquired_hours'] ?? 0,
-                                    'late_undertime' => $report['late_undertime'] ?? 0,
-                                    'cat_id'         => $report['cat_id'] ?? null,
-                                    'status'         => $report['status'] ?? true,
-                                    'sched_id'       => $report['sched_id'] ?? null,
-                                ];
+            //                     $data = [
+            //                         'paytype'        => $report['paytype'] ?? null,
+            //                         'overtime'       => $report['overtime'] ?? 0,
+            //                         'acquired_hours' => $report['acquired_hours'] ?? 0,
+            //                         'late_undertime' => $report['late_undertime'] ?? 0,
+            //                         'cat_id'         => $report['cat_id'] ?? null,
+            //                         'status'         => $report['status'] ?? true,
+            //                         'sched_id'       => $report['sched_id'] ?? null,
+            //                     ];
 
-                                if (!$localReport) {
-                                    PayrollReport::create(array_merge([
-                                        'dateperiod_id' => $report['dateperiod_id'],
-                                        'employee_id'   => $report['employee_id'],
-                                        'date_entry'    => $dateEntry,
-                                    ], $data));
-                                } else {
-                                    $localReport->update($data);
-                                }
-                                $prCount++;
-                            }
-                        }
-                        if ($prCount > 0) $summary[] = "{$prCount} payroll reports";
+            //                     if (!$localReport) {
+            //                         PayrollReport::create(array_merge([
+            //                             'dateperiod_id' => $report['dateperiod_id'],
+            //                             'employee_id'   => $report['employee_id'],
+            //                             'date_entry'    => $dateEntry,
+            //                         ], $data));
+            //                     } else {
+            //                         $localReport->update($data);
+            //                     }
+            //                     $prCount++;
+            //                 }
+            //             }
+            //             if ($prCount > 0) $summary[] = "{$prCount} payroll reports";
 
-                        // 23. Sync Payroll Summary Reports
-                        $cloudSummaryReports = $response->json('payroll_summary_reports', []);
-                        $psrCount = 0;
-                        foreach ($cloudSummaryReports as $summaryReport) {
-                            if (class_exists(PayrollSummaryReport::class)) {
-                                $localSummary = PayrollSummaryReport::where('dateperiod_id', $summaryReport['dateperiod_id'])
-                                    ->where('employee_id', $summaryReport['employee_id'])
-                                    ->first();
+            //             // 23. Sync Payroll Summary Reports
+            //             $cloudSummaryReports = $response->json('payroll_summary_reports', []);
+            //             $psrCount = 0;
+            //             foreach ($cloudSummaryReports as $summaryReport) {
+            //                 if (class_exists(PayrollSummaryReport::class)) {
+            //                     $localSummary = PayrollSummaryReport::where('dateperiod_id', $summaryReport['dateperiod_id'])
+            //                         ->where('employee_id', $summaryReport['employee_id'])
+            //                         ->first();
 
-                                $data = [
-                                    'totalhours'      => $summaryReport['totalhours'] ?? 0,
-                                    'totalovertime'   => $summaryReport['totalovertime'] ?? 0,
-                                    'totalabsent'     => $summaryReport['totalabsent'] ?? 0,
-                                    'lateundertime'   => $summaryReport['lateundertime'] ?? 0,
-                                    'totaldeductionn' => $summaryReport['totaldeductionn'] ?? 0,
-                                    'totalearnings'   => $summaryReport['totalearnings'] ?? 0,
-                                    'totaladjustment' => $summaryReport['totaladjustment'] ?? 0,
-                                    'totalnetpay'     => $summaryReport['totalnetpay'] ?? 0,
-                                    'grosspay'        => $summaryReport['grosspay'] ?? 0,
-                                    'status'          => $summaryReport['status'] ?? true,
-                                    'required_hours'  => $summaryReport['required_hours'] ?? 0,
-                                    'required_income' => $summaryReport['required_income'] ?? 0,
-                                ];
+            //                     $data = [
+            //                         'totalhours'      => $summaryReport['totalhours'] ?? 0,
+            //                         'totalovertime'   => $summaryReport['totalovertime'] ?? 0,
+            //                         'totalabsent'     => $summaryReport['totalabsent'] ?? 0,
+            //                         'lateundertime'   => $summaryReport['lateundertime'] ?? 0,
+            //                         'totaldeductionn' => $summaryReport['totaldeductionn'] ?? 0,
+            //                         'totalearnings'   => $summaryReport['totalearnings'] ?? 0,
+            //                         'totaladjustment' => $summaryReport['totaladjustment'] ?? 0,
+            //                         'totalnetpay'     => $summaryReport['totalnetpay'] ?? 0,
+            //                         'grosspay'        => $summaryReport['grosspay'] ?? 0,
+            //                         'status'          => $summaryReport['status'] ?? true,
+            //                         'required_hours'  => $summaryReport['required_hours'] ?? 0,
+            //                         'required_income' => $summaryReport['required_income'] ?? 0,
+            //                     ];
 
-                                if (!$localSummary) {
-                                    PayrollSummaryReport::create(array_merge([
-                                        'dateperiod_id' => $summaryReport['dateperiod_id'],
-                                        'employee_id'   => $summaryReport['employee_id'],
-                                    ], $data));
-                                } else {
-                                    $localSummary->update($data);
-                                }
-                                $psrCount++;
-                            }
-                        }
-                        if ($psrCount > 0) $summary[] = "{$psrCount} payroll summary reports";
+            //                     if (!$localSummary) {
+            //                         PayrollSummaryReport::create(array_merge([
+            //                             'dateperiod_id' => $summaryReport['dateperiod_id'],
+            //                             'employee_id'   => $summaryReport['employee_id'],
+            //                         ], $data));
+            //                     } else {
+            //                         $localSummary->update($data);
+            //                     }
+            //                     $psrCount++;
+            //                 }
+            //             }
+            //             if ($psrCount > 0) $summary[] = "{$psrCount} payroll summary reports";
 
-                        $bodyMessage = empty($summary) ? 'No data found to download.' : 'Successfully downloaded: ' . implode(', ', $summary) . '.';
+            //             $bodyMessage = empty($summary) ? 'No data found to download.' : 'Successfully downloaded: ' . implode(', ', $summary) . '.';
 
-                        Notification::make()
-                            ->title('Download successful!')
-                            ->body($bodyMessage)
-                            ->success()
-                            ->send();
-                    } catch (\Exception $e) {
-                        Notification::make()->title('Download failed: ' . $e->getMessage())->danger()->send();
-                    }
-                }),
+            //             Notification::make()
+            //                 ->title('Download successful!')
+            //                 ->body($bodyMessage)
+            //                 ->success()
+            //                 ->send();
+            //         } catch (\Exception $e) {
+            //             Notification::make()->title('Download failed: ' . $e->getMessage())->danger()->send();
+            //         }
+            //     }),
 
-            Action::make('syncAllToCloud')
-                ->label('Sync All to Cloud')
-                ->icon($isOnline ? 'heroicon-o-cloud-arrow-up' : 'heroicon-o-x-mark')
-                ->color($isOnline ? 'success' : 'danger')
-                ->size('xs')
-                ->outlined()
-                ->requiresConfirmation()
-                ->modalHeading('Synchronize All Data to Cloud')
-                ->modalDescription('This will push all local Attendance Logs, Skills, and Projects to the cloud database in one go. Proceed?')
-                ->modalSubmitActionLabel('Yes, sync all')
-                ->visible(fn() => app()->environment('local') && $isOnline)
-                ->action(function () {
-                    try {
-                        // Gather data from all three models safely
-                        $payload = [
-                            'logs'     => class_exists(Atlog::class) ? Atlog::all()->toArray() : [],
-                            'skills'   => class_exists(Skill::class) ? Skill::all()->toArray() : [],
-                            'projects' => class_exists(Project::class) ? Project::all()->toArray() : [],
-                            'categories' => class_exists(Category::class) ? Category::all()->toArray() : [],
-                            'gov_deductions'   => class_exists(GovDeduction::class) ? GovDeduction::all()->toArray() : [], // 🟢 Added
-                            'holidays'         => class_exists(Holiday::class) ? Holiday::all()->toArray() : [], // 🟢 Added
-                            'other_deductions' => class_exists(OtherDeduction::class) ? OtherDeduction::all()->toArray() : [], // 🟢 Added
-                            'employees'                  => class_exists(Employee::class) ? Employee::all()->toArray() : [],
-                            'employee_project_histories' => class_exists(EmployeeProjectHistory::class) ? EmployeeProjectHistory::all()->toArray() : [],
-                            'earnings'                   => class_exists(Earnings::class) ? Earnings::all()->toArray() : [],
-                            'emp_schedule'               => class_exists(EmpSchedule::class) ? EmpSchedule::all()->toArray() : [],
-                            'facial_profiles'            => class_exists(FacialProfile::class) ? FacialProfile::all()->toArray() : [],
-                            'date_periods'               => class_exists(DatePeriod::class) ? DatePeriod::all()->toArray() : [],
-                            'year_end_reports'           => class_exists(YearEndReport::class) ? YearEndReport::all()->toArray() : [],
-                            'activity_logs'        => class_exists(ActivityLog::class) ? ActivityLog::all()->toArray() : [],
-                            'adjustments'          => class_exists(Adjustment::class) ? Adjustment::all()->toArray() : [],
-                            'gov_deduction_logs'   => class_exists(GovDeductionLog::class) ? GovDeductionLog::all()->toArray() : [],
-                            'other_deduction_logs' => class_exists(OtherDeductionLog::class) ? OtherDeductionLog::all()->toArray() : [],
-                            'incentive_bonuses'    => class_exists(IncentiveBonus::class) ? IncentiveBonus::all()->toArray() : [],
-                            'thirteenth_months'    => class_exists(ThirteenthMonth::class) ? ThirteenthMonth::all()->toArray() : [],
-                            'user_permissions'     => class_exists(UserPermission::class) ? UserPermission::all()->toArray() : [],
-                            'payroll_reports'         => class_exists(PayrollReport::class) ? PayrollReport::all()->toArray() : [],
-                            'payroll_summary_reports' => class_exists(PayrollSummaryReport::class) ? PayrollSummaryReport::all()->toArray() : [],
-                        ];
+            // Action::make('syncAllToCloud')
+            //     ->label('Sync All to Cloud')
+            //     ->icon($isOnline ? 'heroicon-o-cloud-arrow-up' : 'heroicon-o-x-mark')
+            //     ->color($isOnline ? 'success' : 'danger')
+            //     ->size('xs')
+            //     ->outlined()
+            //     ->requiresConfirmation()
+            //     ->modalHeading('Synchronize All Data to Cloud')
+            //     ->modalDescription('This will push all local Attendance Logs, Skills, and Projects to the cloud database in one go. Proceed?')
+            //     ->modalSubmitActionLabel('Yes, sync all')
+            //     ->visible(fn() => app()->environment('local') && $isOnline)
+            //     ->action(function () {
+            //         try {
+            //             // Gather data from all three models safely
+            //             $payload = [
+            //                 'logs'     => class_exists(Atlog::class) ? Atlog::all()->toArray() : [],
+            //                 'skills'   => class_exists(Skill::class) ? Skill::all()->toArray() : [],
+            //                 'projects' => class_exists(Project::class) ? Project::all()->toArray() : [],
+            //                 'categories' => class_exists(Category::class) ? Category::all()->toArray() : [],
+            //                 'gov_deductions'   => class_exists(GovDeduction::class) ? GovDeduction::all()->toArray() : [], // 🟢 Added
+            //                 'holidays'         => class_exists(Holiday::class) ? Holiday::all()->toArray() : [], // 🟢 Added
+            //                 'other_deductions' => class_exists(OtherDeduction::class) ? OtherDeduction::all()->toArray() : [], // 🟢 Added
+            //                 'employees'                  => class_exists(Employee::class) ? Employee::all()->toArray() : [],
+            //                 'employee_project_histories' => class_exists(EmployeeProjectHistory::class) ? EmployeeProjectHistory::all()->toArray() : [],
+            //                 'earnings'                   => class_exists(Earnings::class) ? Earnings::all()->toArray() : [],
+            //                 'emp_schedule'               => class_exists(EmpSchedule::class) ? EmpSchedule::all()->toArray() : [],
+            //                 'facial_profiles'            => class_exists(FacialProfile::class) ? FacialProfile::all()->toArray() : [],
+            //                 'date_periods'               => class_exists(DatePeriod::class) ? DatePeriod::all()->toArray() : [],
+            //                 'year_end_reports'           => class_exists(YearEndReport::class) ? YearEndReport::all()->toArray() : [],
+            //                 'activity_logs'        => class_exists(ActivityLog::class) ? ActivityLog::all()->toArray() : [],
+            //                 'adjustments'          => class_exists(Adjustment::class) ? Adjustment::all()->toArray() : [],
+            //                 'gov_deduction_logs'   => class_exists(GovDeductionLog::class) ? GovDeductionLog::all()->toArray() : [],
+            //                 'other_deduction_logs' => class_exists(OtherDeductionLog::class) ? OtherDeductionLog::all()->toArray() : [],
+            //                 'incentive_bonuses'    => class_exists(IncentiveBonus::class) ? IncentiveBonus::all()->toArray() : [],
+            //                 'thirteenth_months'    => class_exists(ThirteenthMonth::class) ? ThirteenthMonth::all()->toArray() : [],
+            //                 'user_permissions'     => class_exists(UserPermission::class) ? UserPermission::all()->toArray() : [],
+            //                 'payroll_reports'         => class_exists(PayrollReport::class) ? PayrollReport::all()->toArray() : [],
+            //                 'payroll_summary_reports' => class_exists(PayrollSummaryReport::class) ? PayrollSummaryReport::all()->toArray() : [],
+            //             ];
 
-                        $pushUrl = str_replace(['sync-attendance', 'sync-projects', 'sync-skills'], 'sync-all', env('CLOUD_API_URL', 'https://scdc-web-app.com/api/sync-all'));
+            //             $pushUrl = str_replace(['sync-attendance', 'sync-projects', 'sync-skills'], 'sync-all', env('CLOUD_API_URL', 'https://scdc-web-app.com/api/sync-all'));
 
-                        $response = Http::withToken(env('CLOUD_API_TOKEN'))
-                            ->timeout(60) // Slightly longer timeout since it's sending everything
-                            ->post($pushUrl, $payload);
+            //             $response = Http::withToken(env('CLOUD_API_TOKEN'))
+            //                 ->timeout(60) // Slightly longer timeout since it's sending everything
+            //                 ->post($pushUrl, $payload);
 
-                        if ($response->successful()) {
-                            $successMessage = $response->json('message') ?? 'All data synchronized successfully!';
-                            Notification::make()->title($successMessage)->success()->send();
-                        } else {
-                            $errorMsg = $response->json('message') ?? ('Cloud server error: ' . $response->status());
-                            throw new \Exception($errorMsg);
-                        }
-                    } catch (\Exception $e) {
-                        Notification::make()->title('Sync failed: ' . $e->getMessage())->danger()->send();
-                    }
-                }),
+            //             if ($response->successful()) {
+            //                 $successMessage = $response->json('message') ?? 'All data synchronized successfully!';
+            //                 Notification::make()->title($successMessage)->success()->send();
+            //             } else {
+            //                 $errorMsg = $response->json('message') ?? ('Cloud server error: ' . $response->status());
+            //                 throw new \Exception($errorMsg);
+            //             }
+            //         } catch (\Exception $e) {
+            //             Notification::make()->title('Sync failed: ' . $e->getMessage())->danger()->send();
+            //         }
+            //     }),
             // 🗑️ NEW: Clear All Facial Profiles Table Action
-            Action::make('clearAllFacialProfiles')
-                ->label('Clear All Facial Profiles')
-                ->icon('heroicon-o-trash')
-                ->color('danger')
-                ->requiresConfirmation()
-                ->modalHeading('Clear All Facial Profiles')
-                ->modalDescription('Are you sure you want to delete ALL facial profiles from the database? This action is permanent and will require all employees to re-register their faces.')
-                ->modalSubmitActionLabel('Yes, delete all profiles')
-                ->action(function () {
-                    // Truncate or delete all entries in the FacialProfile table
-                    $count = FacialProfile::count();
-                    FacialProfile::truncate(); // Or FacialProfile::query()->delete(); if foreign key constraints require delete()
+            // Action::make('clearAllFacialProfiles')
+            //     ->label('Clear All Facial Profiles')
+            //     ->icon('heroicon-o-trash')
+            //     ->color('danger')
+            //     ->requiresConfirmation()
+            //     ->modalHeading('Clear All Facial Profiles')
+            //     ->modalDescription('Are you sure you want to delete ALL facial profiles from the database? This action is permanent and will require all employees to re-register their faces.')
+            //     ->modalSubmitActionLabel('Yes, delete all profiles')
+            //     ->action(function () {
+            //         // Truncate or delete all entries in the FacialProfile table
+            //         $count = FacialProfile::count();
+            //         FacialProfile::truncate(); // Or FacialProfile::query()->delete(); if foreign key constraints require delete()
 
-                    ActivityLog::create([
-                        'user_id'   => Auth::id() ?? 'System',
-                        'activity'  => "Cleared all facial profiles ({$count} records removed) from the database",
-                        'module'    => 'Employee Management',
-                        'ipaddress' => request()->ip(),
-                        'windows'   => request()->userAgent(),
-                    ]);
+            //         ActivityLog::create([
+            //             'user_id'   => Auth::id() ?? 'System',
+            //             'activity'  => "Cleared all facial profiles ({$count} records removed) from the database",
+            //             'module'    => 'Employee Management',
+            //             'ipaddress' => request()->ip(),
+            //             'windows'   => request()->userAgent(),
+            //         ]);
 
-                    Notification::make()
-                        ->title('All facial profiles have been successfully cleared.')
-                        ->success()
-                        ->send();
-                }),
-            Action::make('openVoiceToText')
-                ->label('Voice to Text')
-                ->icon('heroicon-o-microphone')
-                ->color('warning')
-                ->url(route('voice.to.text.show'))
-                ->openUrlInNewTab(),
+            //         Notification::make()
+            //             ->title('All facial profiles have been successfully cleared.')
+            //             ->success()
+            //             ->send();
+            //     }),
+            // Action::make('openVoiceToText')
+            //     ->label('Voice to Text')
+            //     ->icon('heroicon-o-microphone')
+            //     ->color('warning')
+            //     ->url(route('voice.to.text.show'))
+            //     ->openUrlInNewTab(),
 
-            Action::make('openRegisterFace')
-                ->label('Register Employee Face')
-                ->icon('heroicon-o-user-plus')
-                ->color('info')
-                ->url(route('face.register.show'))
-                ->openUrlInNewTab(),
+            // Action::make('openRegisterFace')
+            //     ->label('Register Employee Face')
+            //     ->icon('heroicon-o-user-plus')
+            //     ->color('info')
+            //     ->url(route('face.register.show'))
+            //     ->openUrlInNewTab(),
 
-            Action::make('openKiosk')
-                ->label('Open Face Recognition')
-                ->icon('heroicon-o-camera')
-                ->color('success')
-                ->url(route('face.verify'))  // Use the named route for face recognition
-                ->openUrlInNewTab(),
+            // Action::make('openKiosk')
+            //     ->label('Open Face Recognition')
+            //     ->icon('heroicon-o-camera')
+            //     ->color('success')
+            //     ->url(route('face.verify'))  // Use the named route for face recognition
+            //     ->openUrlInNewTab(),
 
             Action::make('importEmployeesCsvFormat')
                 ->label('Import .CSV File')

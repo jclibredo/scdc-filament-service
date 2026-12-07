@@ -191,10 +191,11 @@ class EmployeeResource extends Resource
                             ->label('Skill')
                             ->relationship('skill', 'title')
                             ->searchable()
+                            ->required()
                             ->preload(),
                         Select::make('project_id')
                             ->label('Project')
-                            // ->required()
+                            ->required()
                             ->relationship('project', 'name')
                             ->searchable()
                             ->preload(),

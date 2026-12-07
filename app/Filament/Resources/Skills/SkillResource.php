@@ -109,7 +109,7 @@ class SkillResource extends Resource
             ->actions([
                 ActionGroup::make([
                     EditAction::make()
-                        ->visible(fn($record) => !TransactionCheckService::hasSkillTransactions($record))
+                        // ->visible(fn($record) => !TransactionCheckService::hasSkillTransactions($record))
                         ->after(function ($record) {
                             ActivityLog::create([
                                 'user_id'   => Auth::id() ?? 'System',
