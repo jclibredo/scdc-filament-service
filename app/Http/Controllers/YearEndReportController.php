@@ -72,8 +72,8 @@ class YearEndReportController extends Controller
         // 2. Query filtered employees based on session filters and selected IDs
         $query = Employee::query()
             ->whereIn('id', $selectedIds)
-            ->where('status', true)
-            ->where('datehired', '<=', $period->datefrom);
+            ->where('status', true);
+            // ->where('datehired', '<=', $period->datefrom);
 
         if (session('session_employeestatusid') && session('session_employeetypeid')) {
             $query->where('empstatus', session('session_employeestatusid'))

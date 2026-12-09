@@ -152,8 +152,8 @@ class ThirteenthMonthResource extends Resource
                     return Employee::query()->whereRaw('1 = 0');
                 }
                 $query = Employee::query()
-                    ->where('status', true)
-                    ->where('datehired', '<=', $datePeriodData->datefrom);
+                    ->where('status', true);
+                    // ->where('datehired', '<=', $datePeriodData->datefrom);
 
                 if (! session('session_employeestatusid') || ! session('session_employeetypeid')) {
                     return $query;

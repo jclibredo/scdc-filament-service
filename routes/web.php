@@ -27,6 +27,7 @@ Route::get('/login', function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('/reports/year-end/print', [YearEndReportController::class, 'printReport'])
         ->name('reports.year-end.print');
+
     Route::get('/payslips/view/{id}', function ($id) {
         $datePeriod = DB::table('date_periods')
             ->where('id', $id)
@@ -58,11 +59,15 @@ Route::middleware(['auth'])->group(function () {
         $SumDeduction = $deductions->collapse()->sum('amount');
         return view('payslips.view', compact('employees', 'datePeriod', 'deductions', 'type', 'category', 'SumDeduction'));
     })->name('payslips.view');
+
     Route::delete('/deduction/{id}', [DeductionController::class, 'destroy'])->name('deduction.destroy');
+
     Route::get('/payroll-summary/{employee_id}/{period_code}', [PayrollSummaryController::class, 'show'])
         ->name('payroll.summary');
+
     Route::post('/attendance-logs/store-double', [AttendanceLogController::class, 'storeDoubleRaw'])
         ->name('attendance-logs.store-double');
+
     Route::delete('/attendance-logs/destroy-day', [AttendanceLogController::class, 'destroyDayRaw'])
         ->name('attendance-logs.destroy-day');
 
@@ -71,6 +76,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::put('/attendance-logs/update-batch', [AttendanceLogController::class, 'updateBatch'])
         ->name('attendance-logs.update-batch');
+
     Route::post('/payroll/update-batch', [PayrollSummaryController::class, 'updateBatch'])->name('payroll.update-batch');
     // Add this line inside your routes/web.php file
     Route::get('/payroll/bulk-payslip', [PayrollSummaryController::class, 'printBulkPayslips'])->name('payroll.bulk-payslip');

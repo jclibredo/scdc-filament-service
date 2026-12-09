@@ -160,7 +160,7 @@
             </thead>
             <!-- TABLE BODY -->
             <tbody class="divide-y divide-gray-200 font-mono text-[10px]">
-                @forelse($employees as $employee)
+                @forelse($employees->sortBy('lastname') as $employee)
                 @php
                 $empTotalEarnings = (float) $employee->thirteenthMonths->sum('earnings');
                 $empTotalAllowance = (float) $employee->thirteenthMonths->sum('allowance');
@@ -176,7 +176,7 @@
                         {{ $employee->employeeid }}
                     </td>
                     <td class="border border-gray-300 p-1.5 text-left font-sans font-medium bg-white sticky left-[90px] z-20 whitespace-nowrap">
-                        {{ strtoupper($employee->lastname) }}, {{ strtoupper($employee->firstname) }}
+                        {{ strtoupper($employee->lastname) }}, {{ strtoupper($employee->firstname) }} {{ strtoupper($employee->middlename) }}.
                     </td>
                     <td class="border border-gray-300 p-1.5 font-sans text-gray-600 bg-white sticky left-[270px] z-20">
                         {{ $employee->skill->title ?? '--' }}

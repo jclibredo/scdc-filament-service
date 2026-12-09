@@ -126,7 +126,7 @@
             </thead>
             <!-- TABLE BODY -->
             <tbody class="divide-y divide-gray-200 font-mono text-[10px]">
-                @forelse($employees as $employee)
+                @forelse($employees->sortBy('lastname') as $employee)
                 @php
                 $empEarnings = (float) ($employee->incentiveBonus->earnings ?? 0);
                 $empTotalAdj = (float) optional($employee->adjustmentData)->sum('amount');
