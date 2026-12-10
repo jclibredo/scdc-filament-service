@@ -56,16 +56,41 @@
 </head>
 
 <body class="bg-gray-100 p-4 md:p-8">
+    @php
+    // Sort employees by project name, then lastname, then firstname
+    $sortedEmployees = $employees->sortBy([
+    fn($a, $b) => strcmp(strtolower($a->project?->name ?? 'zzz'), strtolower($b->project?->name ?? 'zzz')),
+    fn($a, $b) => strcmp(strtolower($a->lastname ?? ''), strtolower($b->lastname ?? '')),
+    fn($a, $b) => strcmp(strtolower($a->firstname ?? ''), strtolower($b->firstname ?? '')),
+    ])->values();
 
-    <div class="max-w-5xl mx-auto mb-6 flex justify-between items-center no-print bg-white p-4 rounded shadow-sm border text-xs">
-        <span class="text-gray-600 font-medium">Ready to print <strong class="text-blue-600">{{ $employees->count() }}</strong>
-            payslip(s) <span class="text-gray-400">({{ ceil($employees->count() / 4) }} pages total)</span></span>
+    // Compute net pay per employee and total net pay across all employees
+    $totalAllNetPay = $sortedEmployees->sum(function ($employee) {
+    $earningsTotal = (float) ($employee->incentiveBonus->earnings ?? 0);
+    $adjTotal = (float) optional($employee->adjustmentData)->sum('amount');
+    $govDeductions = (float) optional($employee->govdeductionData)->sum('amount');
+    $otherDeductions = (float) optional($employee->otherdeductionData)->sum('amount');
+
+    return $earningsTotal + $adjTotal - $govDeductions - $otherDeductions;
+    });
+    @endphp
+    <div class="max-w-5xl mx-auto mb-6 flex flex-wrap justify-between items-center gap-3 no-print bg-white p-4 rounded shadow-sm border text-xs">
+        <div class="flex flex-wrap items-center gap-4">
+            <span class="text-gray-600 font-medium">
+                Ready to print <strong class="text-blue-600">{{ $sortedEmployees->count() }}</strong>
+                payslip(s) <span class="text-gray-400">({{ ceil($sortedEmployees->count() / 4) }} pages total)</span>
+            </span>
+            <span class="text-gray-300">|</span>
+            <span class="text-gray-700 font-semibold">
+                Grand Total Net Pay: <strong class="text-emerald-700 font-mono text-sm">Php. {{ number_format($totalAllNetPay, 2) }}</strong>
+            </span>
+        </div>
         <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow-sm transition">
             Print All Payslips
         </button>
     </div>
 
-    @foreach($employees->chunk(4) as $chunk)
+    @foreach($employees->sortBy('lastname')->chunk(4) as $chunk)
     <div class="print-page-wrapper max-w-5xl mx-auto space-y-4 mb-8">
 
         @foreach($chunk as $employee)

@@ -218,7 +218,7 @@ class EmployeeResource extends Resource
                 if (!$user) {
                     return Employee::whereRaw('1 = 0');
                 }
-                return Employee::where('status', true); // Add this line
+                return Employee::whereNot('status', 3)->orderBy('lastname'); // Add this line
             })
             ->columns([
                 TextColumn::make('employeeid')->sortable()->searchable(),

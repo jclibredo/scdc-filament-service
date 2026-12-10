@@ -303,9 +303,27 @@ class YearEndReportResource extends Resource
                     ->sortable(),
 
                 IconColumn::make('status')
-                    ->boolean()
-                    ->label('Active')
-                    ->sortable(),
+                    ->label('Status')
+                    ->sortable()
+                    ->state(fn($record): int => (int) $record->status)
+                    ->icon(fn(int $state): string => match ($state) {
+                        1 => 'heroicon-o-check-circle',
+                        0 => 'heroicon-o-x-circle',
+                        2 => 'heroicon-o-lock-closed',
+                        default => 'heroicon-o-question-mark-circle',
+                    })
+                    ->color(fn(int $state): string => match ($state) {
+                        1 => 'success',
+                        0 => 'danger',
+                        2 => 'warning',
+                        default => 'gray',
+                    })
+                    ->tooltip(fn(int $state): string => match ($state) {
+                        1 => 'Active',
+                        0 => 'Inactive',
+                        2 => 'Locked',
+                        default => 'Unknown',
+                    }),
 
                 TextColumn::make('created_at')
                     ->dateTime()
@@ -339,6 +357,7 @@ class YearEndReportResource extends Resource
             ])
             ->actions([
                 ActionGroup::make([
+
                     EditAction::make()
                         ->visible(fn($record) => !TransactionCheckService::hasYearEndTransactions($record))
                         ->label('Update')
@@ -366,12 +385,37 @@ class YearEndReportResource extends Resource
                             ]);
                         }),
 
+                    Action::make('lockdata')
+                        ->visible(fn($record) => TransactionCheckService::hasYearEndTransactions($record) && $record->status !== 2)
+                        ->label('Lock Data')
+                        ->icon('heroicon-o-lock-closed')
+                        ->color('warning')
+                        ->requiresConfirmation()
+                        ->modalHeading('Lock Year-End Report Data')
+                        ->modalDescription('Are you sure you want to lock this report? Its status will be set to 2.')
+                        ->action(function (YearEndReport $record) {
+                            $record->update([
+                                'status' => 2,
+                            ]);
+                            ActivityLog::create([
+                                'user_id'   => Auth::id() ?? 'System',
+                                'activity'  => "Locked year-end report code: {$record->code} (ID: {$record->id}) — Status set to 2",
+                                'module'    => 'Year-End Reports',
+                                'ipaddress' => request()->ip(),
+                                'windows'   => request()->userAgent(),
+                            ]);
+
+                            Notification::make()
+                                ->title('Year-end report locked')
+                                ->success()
+                                ->send();
+                        }),
+
                     Action::make('proceedToPayroll')
                         ->label('Process')
                         ->color('warning')
                         ->icon('heroicon-m-arrow-right-circle')
                         ->action(function (YearEndReport $record) {
-
                             session([
                                 'session_yearendreportspid'  => $record->code,
                                 'session_partnersid'         => $record->partners,
@@ -381,9 +425,14 @@ class YearEndReportResource extends Resource
                                 'session_reptype'            => $record->rep_type,
                             ]);
                             // dd($record->rep_type);
-                            if (strtoupper($record->rep_type) === '13THMONTH') {
-                                return redirect(ThirteenthMonthResource::getUrl('index'));
-                            } elseif (strtoupper($record->rep_type) === 'INCENTIVES' || strtoupper($record->rep_type) === 'BONUS') {
+                            // if (strtoupper($record->rep_type) === '13THMONTH') {
+                            //     return redirect(ThirteenthMonthResource::getUrl('index'));
+                            // } else
+                            if (
+                                strtoupper($record->rep_type) === 'INCENTIVES'
+                                || strtoupper($record->rep_type) === 'BONUS'
+                                || strtoupper($record->rep_type) === '13THMONTH'
+                            ) {
                                 return redirect(IncentiveBonusResource::getUrl('index'));
                             } else {
                                 // Handle other report types if needed
@@ -423,8 +472,6 @@ class YearEndReportResource extends Resource
     {
         return [
             'index' => ListYearEndReports::route('/'),
-            // 'create' => CreateYearEndReport::route('/create'),
-            // 'edit' => EditYearEndReport::route('/{record}/edit'),
         ];
     }
 }
