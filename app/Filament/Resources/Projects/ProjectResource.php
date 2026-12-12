@@ -13,6 +13,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -119,11 +120,11 @@ class ProjectResource extends Resource
                             ->directory('projects')
                             ->maxSize(2048) // 2MB limit
                             ->columnSpanFull(),
-                        Toggle::make('status')
-                            ->label('Set project status')
-                            ->default(true)
-                            ->inline(false) // Aligns the toggle label beautifully over the switch component
-                            ->columnSpanFull(), // Drops the toggle nicely onto its own clean row at the bottom
+                        Hidden::make('status')
+                            // ->label('Set project status')
+                            ->default(true),
+                        // ->inline(false) // Aligns the toggle label beautifully over the switch component
+                        // ->columnSpanFull(), // Drops the toggle nicely onto its own clean row at the bottom
 
                     ])
             ]);

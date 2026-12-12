@@ -6,19 +6,27 @@ use App\Filament\Resources\ActivityLogs\Pages\ListActivityLogs;
 use App\Models\ActivityLog;
 use App\Models\User;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use UnitEnum;
 
 class ActivityLogResource extends Resource
@@ -26,7 +34,7 @@ class ActivityLogResource extends Resource
     protected static ?string $model = ActivityLog::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
-    
+
 
     protected  static string|UnitEnum|null $navigationGroup = 'Activity';
     protected static ?string $recordTitleAttribute = 'User Activity Logs';
@@ -71,35 +79,50 @@ class ActivityLogResource extends Resource
             ->extraAttributes([
                 'style' => 'border: 2px solid #2d2380 !important; border-radius: 0.75rem;', // Deep Sapphire Blue
             ])
-            ->query(function () {
+            ->query(function ($livewire) {
                 $user = Auth::user();
-
-                // If $user is an integer (ID), fetch the actual User model from the database
                 if (is_int($user)) {
                     $user = User::find($user);
                 }
-
-                // Safety check: if user is missing or not authenticated properly, return empty
                 if (! $user instanceof User) {
                     return ActivityLog::whereRaw('1 = 0');
                 }
+                $search = trim((string) ($livewire->tableSearch ?? ''));
+                $filters = (array) ($livewire->tableFilters ?? []);
 
-                // Initialize the query with your default sorting layout
-                $query = ActivityLog::orderBy('module', 'asc');
+                $hasSearch = $search !== '';
+                $hasFilter = collect($filters)->contains(function ($filterState): bool {
+                    if (! is_array($filterState)) {
+                        return filled($filterState);
+                    }
+                    // Handle nested filter values (such as created_from / created_until or SelectFilter 'value')
+                    $flattened = Arr::flatten($filterState);
+                    return collect($flattened)->contains(fn($val) => filled($val));
+                });
 
-                // Check if the user has SUPERADMIN permissions
+                // Keep table empty by default until a filter or search term is applied
+                if (! $hasSearch && ! $hasFilter) {
+                    return ActivityLog::whereRaw('1 = 0');
+                }
+
+                $query = ActivityLog::query()->orderBy('module', 'asc');
+
                 $isSuperAdmin = $user->userPermissions()
                     ->where('module', 'SUPERADMIN')
                     ->exists();
 
-                // If NOT a Superadmin, restrict the query scope strictly to their own logs
-                if (!$isSuperAdmin) {
+                if (! $isSuperAdmin) {
                     $query->where('user_id', $user->id);
                 }
 
                 return $query;
             })
+            ->recordUrl(null)
             ->columns([
+                TextColumn::make('id')
+                    ->label('Log ID')
+                    ->sortable()
+                    ->searchable(),
                 TextColumn::make('user_id')
                     ->label('User Full Name')
                     ->formatStateUsing(fn($record) => $record->user?->name ?? $record->user_id)
@@ -126,43 +149,110 @@ class ActivityLogResource extends Resource
                     ->dateTime()
                     ->sortable(),
             ])
-            ->filters([
-                // 1. Filter by Module (Dynamically drops down distinct modules used in your logs)
-                SelectFilter::make('module')
-                    ->label('Filter by Module')
-                    ->options(fn() => ActivityLog::distinct()->pluck('module', 'module')->toArray())
-                    ->searchable(),
+            ->filters(
+                [
+                    // 1. Filter by Module
+                    SelectFilter::make('module')
+                        ->label('Filter by Module')
+                        ->options(fn() => ActivityLog::distinct()->pluck('module', 'module')->toArray())
+                        ->searchable(),
 
-                // 2. Filter by User
-                SelectFilter::make('user_id')
-                    ->label('Filter by User')
-                    ->relationship('user', 'name') // Pulls from your 'user' relation setup
-                    ->searchable()
-                    ->preload(),
+                    // 2. Filter by User
+                    SelectFilter::make('user_id')
+                        ->label('Filter by User')
+                        ->relationship('user', 'name')
+                        ->searchable()
+                        ->preload(),
 
-                // 3. Filter by Windows (OS / Environment String)
-                SelectFilter::make('windows')
-                    ->label('Filter by Environment')
-                    ->options(fn() => ActivityLog::distinct()->whereNotNull('windows')->pluck('windows', 'windows')->toArray())
-                    ->searchable(),
+                    // 3. Filter by Windows (OS / Environment String)
+                    SelectFilter::make('windows')
+                        ->label('Filter by Environment')
+                        ->options(fn() => ActivityLog::distinct()->whereNotNull('windows')->pluck('windows', 'windows')->toArray())
+                        ->searchable(),
 
-                // 4. Filter by Created At Date Range
-                Filter::make('created_at')
-                    ->label('Filter by Logged Date')
-                    ->form([
-                        DatePicker::make('created_from')->label('Logged From'),
-                        DatePicker::make('created_until')->label('Logged Until'),
-                    ])
-                    ->query(function ($query, array $data) {
-                        return $query
-                            ->when($data['created_from'], fn($q, $date) => $q->whereDate('created_at', '>=', $date))
-                            ->when($data['created_until'], fn($q, $date) => $q->whereDate('created_at', '<=', $date));
-                    }),
+                    // 4. Filter by Created At Date Range (spans 2 columns with 2 inner columns)
+                    Filter::make('created_at')
+                        ->label('Filter by Logged Date')
+                        ->columnSpan(2)
+                        ->columns(2)
+                        ->schema([
+                            DatePicker::make('created_from')->label('Logged From'),
+                            DatePicker::make('created_until')->label('Logged Until'),
+                        ])
+                        ->query(function ($query, array $data) {
+                            return $query
+                                ->when($data['created_from'], fn($q, $date) => $q->whereDate('created_at', '>=', $date))
+                                ->when($data['created_until'], fn($q, $date) => $q->whereDate('created_at', '<=', $date));
+                        }),
+                ],
+                layout: FiltersLayout::AboveContent
+            )
+            ->filtersFormColumns([
+                'default' => 2,
+                'sm'      => 2,
+                'xl'      => 5,
             ])
             ->actions([
                 ViewAction::make(), // Only allow viewing details
             ])
             ->bulkActions([
+                //Export Data to Csv file format
+                BulkActionGroup::make([
+                    BulkAction::make('export')
+                        ->label('Export to CSV')
+                        ->icon('heroicon-o-document-arrow-down')
+                        ->action(function (Collection $records) {
+                            if ($records->isEmpty()) {
+                                Notification::make()
+                                    ->title('No records selected')
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
+
+                            $records->loadMissing('user');
+
+                            $headers = ['User', 'Module', 'Activity', 'IP Address', 'Environment', 'Logged At'];
+                            $lines = [];
+                            $lines[] = implode(',', array_map(
+                                fn($field) => '"' . str_replace('"', '""', (string) $field) . '"',
+                                $headers
+                            ));
+
+                            foreach ($records as $record) {
+                                $row = [
+                                    $record->user?->name ?? $record->user_id,
+                                    $record->module,
+                                    $record->activity,
+                                    $record->ipaddress,
+                                    $record->windows,
+                                    $record->created_at?->format('Y-m-d H:i:s'),
+                                ];
+
+                                $lines[] = implode(',', array_map(
+                                    fn($field) => '"' . str_replace('"', '""', (string) $field) . '"',
+                                    $row
+                                ));
+                            }
+
+                            $csvContent = implode("\n", $lines) . "\n";
+                            $filename = 'activity_logs_' . now()->format('Y-m-d_His') . '.csv';
+                            $path = 'exports/' . $filename;
+                            Storage::disk('local')->put($path, $csvContent);
+                            Notification::make()
+                                ->title('Export ready')
+                                ->success()
+                                ->send();
+
+                            return response()->download(Storage::disk('local')->path($path), $filename)->deleteFileAfterSend(true);
+                        }),
+                ])
+                    ->button()
+                    ->outlined()
+                    ->icon('heroicon-m-chart-bar')
+                    ->color('success')
+                    ->label(' Actions'),
                 // Empty to disable mass deletion or modifications
             ]);
     }
@@ -178,9 +268,6 @@ class ActivityLogResource extends Resource
     {
         return [
             'index' => ListActivityLogs::route('/'),
-            // 'create' => CreateActivityLog::route('/create'),
-            // 'view' => ViewActivityLog::route('/{record}'),
-            // 'edit' => EditActivityLog::route('/{record}/edit'),
         ];
     }
 }

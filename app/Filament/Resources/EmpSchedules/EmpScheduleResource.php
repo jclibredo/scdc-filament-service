@@ -13,6 +13,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -106,10 +107,8 @@ class EmpScheduleResource extends Resource
                             $set('timeout', $timeout);
                         })
                         ->required(),
-
-                    Toggle::make('status')
-                        ->default(true)
-                        ->required(),
+                    Hidden::make('status')
+                        ->default(true),
                 ])
         ]);
     }
@@ -160,10 +159,10 @@ class EmpScheduleResource extends Resource
                     <div style='
                         padding: 1rem; 
                         margin: 1rem 1rem 0 1rem; 
-                        border-left: 4px solid #d97706; 
+                        border-inline-start: 4px solid #d97706; 
                         background-color: rgba(254, 243, 199, 0.4); 
-                        border-top-right-radius: 0.75rem; 
-                        border-bottom-right-radius: 0.75rem; 
+                        border-start-end-radius: 0.75rem; 
+                        border-end-end-radius: 0.75rem; 
                         box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
                     '>
                         <div style='
@@ -173,8 +172,8 @@ class EmpScheduleResource extends Resource
                         '>
                             <div style='display: flex; align-items: center; gap: 0.5rem;'>
                                 <span style='
-                                    width: 0.5rem; 
-                                    height: 0.5rem; 
+                                    inline-size: 0.5rem; 
+                                    block-size: 0.5rem; 
                                     background-color: #f59e0b; 
                                     border-radius: 9999px;
                                 '></span>

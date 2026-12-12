@@ -17,11 +17,13 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -79,81 +81,100 @@ class YearEndReportResource extends Resource
                         'style' => 'border: 2px solid #2d2380 !important; border-radius: 0.75rem;',
                     ])
                     ->columnSpanFull()
-                    ->columns(2)
                     ->schema([
-                        // 1. Report Code
-                        TextInput::make('code')
-                            ->label('Code')
-                            ->disabled()
-                            ->dehydrated()
-                            ->default(fn() => strtoupper(Str::random(6)))
-                            ->rules(function ($record) {
-                                // If updating, ignore the row matching the current record's code
-                                return [
-                                    Rule::unique('date_periods', 'code')->ignore($record?->code, 'code')
-                                ];
-                            })
-                            ->required(),
-                        Select::make('rep_type')
-                            ->label('Resource Type')
-                            ->options([
-                                'INCENTIVES' => 'INCENTIVES',
-                                '13THMONTH'  => '13TH MONTH PAY',
-                                'BONUS'      => 'BONUS',
-                            ])
-                            ->required()
-                            ->native(false),
-                        // 2. Employee Type (Linked to Categories)
-                        Select::make('emptype')
-                            ->label('Employee Type')
-                            ->options(function () {
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_TYPE')
-                                    ->pluck('name', 'id');
-                            })
-                            ->default(function () {
-                                $user = Auth::user();
-                                if (!$user) return null;
-                                $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
-                                if ($isSuperAdmin) return null; // Or set a specific default for Super Admin if preferred
-                                $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
-                                $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
-                                // If they only have SUB-CON permissions, default to the SUB-CON category ID
-                                if ($hasSubConPermission && !$hasAdminPermission) {
-                                    return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'SUB-CON')->value('id');
-                                }
-                                // If they only have ADMIN permissions, default to the ADMIN category ID
-                                if ($hasAdminPermission && !$hasSubConPermission) {
-                                    return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'ADMIN')->value('id');
-                                }
+                        Grid::make([
+                            'default' => 2,
+                            'lg' => 3,
+                        ])->schema([
+                            // 1. Report Code
+                            TextInput::make('code')
+                                ->label('Code')
+                                ->disabled()
+                                ->dehydrated()
+                                ->default(fn() => strtoupper(Str::random(6)))
+                                ->rules(function ($record) {
+                                    // If updating, ignore the row matching the current record's code
+                                    return [
+                                        Rule::unique('date_periods', 'code')->ignore($record?->code, 'code')
+                                    ];
+                                })
+                                ->required(),
+                            Select::make('rep_type')
+                                ->label('Resource Type')
+                                ->options([
+                                    'INCENTIVES' => 'INCENTIVES',
+                                    '13THMONTH'  => '13TH MONTH PAY',
+                                    'BONUS'      => 'BONUS',
+                                ])
+                                ->required()
+                                ->native(false),
+                            // 2. Employee Type (Linked to Categories)
+                            Select::make('emptype')
+                                ->label('Employee Type')
+                                ->options(function () {
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_TYPE')
+                                        ->pluck('name', 'id');
+                                })
+                                ->default(function () {
+                                    $user = Auth::user();
+                                    if (!$user) return null;
+                                    $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
+                                    if ($isSuperAdmin) return null; // Or set a specific default for Super Admin if preferred
+                                    $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
+                                    $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
+                                    // If they only have SUB-CON permissions, default to the SUB-CON category ID
+                                    if ($hasSubConPermission && !$hasAdminPermission) {
+                                        return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'SUB-CON')->value('id');
+                                    }
+                                    // If they only have ADMIN permissions, default to the ADMIN category ID
+                                    if ($hasAdminPermission && !$hasSubConPermission) {
+                                        return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'ADMIN')->value('id');
+                                    }
 
-                                return null;
-                            })
-                            ->disabled(function () {
-                                $user = Auth::user();
-                                if (!$user) return false;
-                                $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
-                                if ($isSuperAdmin) return false; // Super admin can always edit
-                                $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
-                                $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
-                                return ($hasAdminPermission xor $hasSubConPermission);
-                            })
-                            ->dehydrated()
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->required(),
-                        // 3. Employee Status (Linked to Categories)
-                        Select::make('empstatus')
-                            ->label('Employee Status')
-                            ->options(function () {
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_STATUS')
-                                    ->pluck('name', 'id');
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->required(),
+                                    return null;
+                                })
+                                ->disabled(function () {
+                                    $user = Auth::user();
+                                    if (!$user) return false;
+                                    $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
+                                    if ($isSuperAdmin) return false; // Super admin can always edit
+                                    $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
+                                    $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
+                                    return ($hasAdminPermission xor $hasSubConPermission);
+                                })
+                                ->dehydrated()
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->required(),
+                            // 3. Employee Status (Linked to Categories)
+                            Select::make('empstatus')
+                                ->label('Employee Status')
+                                ->options(function () {
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_STATUS')
+                                        ->pluck('name', 'id');
+                                })
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+
+
+                            DatePicker::make('datefrom')
+                                ->label('Date From')
+                                ->required()
+                                ->live() // Forces the form to evaluate state changes instantly
+                                ->maxDate(fn(Get $get) => $get('dateto')), // Prevents selecting a 'datefrom' after 'dateto'
+
+                            DatePicker::make('dateto')
+                                ->label('Date To')
+                                ->required()
+                                ->disabled(fn(Get $get) => empty($get('datefrom')))
+                                ->minDate(fn(Get $get) => $get('datefrom')),
+
+                            // 6. Status Toggle
+                        ]),
                         Select::make('projectid')
                             ->label('Project')
                             ->helperText('Select the project associated with this report. If no project is selected, the report will include all projects.')
@@ -182,30 +203,16 @@ class YearEndReportResource extends Resource
                                     return false;
                                 }
                                 $category = Category::find($selectedId);
-                                return $category && strtoupper($category->name) === 'SUB-CON';
+                                return $category && strtoupper($category->name) === 'SUBCON';
                             })
                             ->required(
-                                fn(Get $get) => ($cat = Category::find($get('emptype'))) && strtoupper($cat->name) === 'SUB-CON'
+                                fn(Get $get) => ($cat = Category::find($get('emptype'))) && strtoupper($cat->name) === 'SUBCON'
                             ),
-
-                        DatePicker::make('datefrom')
-                            ->label('Date From')
-                            ->required()
-                            ->live() // Forces the form to evaluate state changes instantly
-                            ->maxDate(fn(Get $get) => $get('dateto')), // Prevents selecting a 'datefrom' after 'dateto'
-
-                        DatePicker::make('dateto')
-                            ->label('Date To')
-                            ->required()
-                            ->disabled(fn(Get $get) => empty($get('datefrom')))
-                            ->minDate(fn(Get $get) => $get('datefrom')),
-
-                        // 6. Status Toggle
-                        Toggle::make('status')
-                            ->label('Active Status')
-                            ->default(true)
-                            ->onColor('success')
-                            ->offColor('danger'),
+                        Hidden::make('status')
+                            // ->label('Active Status')
+                            ->default(true),
+                        // ->onColor('success')
+                        // ->offColor('danger'),
                     ]),
             ]);
     }
@@ -383,6 +390,38 @@ class YearEndReportResource extends Resource
                             ]);
                         }),
 
+                    Action::make('unlockdata')
+                        ->visible(fn($record): bool => (int) $record->status === 0)
+                        ->label('Activate Data')
+                        ->icon('heroicon-o-lock-open')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalHeading('Activate Year-End Report')
+                        ->modalDescription('Are you sure you want to activate this report? Its status will be set to active.')
+                        ->action(function (YearEndReport $record) {
+                            try {
+                                $record->status = 1;
+                                $record->save();
+                                ActivityLog::create([
+                                    'user_id'   => Auth::id() ?? 'System',
+                                    'activity'  => "Activated year-end report code: {$record->code} (ID: {$record->id}) — Status set to active (1)",
+                                    'module'    => 'Year-End Reports',
+                                    'ipaddress' => request()->ip(),
+                                    'windows'   => request()->userAgent(),
+                                ]);
+
+                                Notification::make()
+                                    ->title('Year-end report activated')
+                                    ->success()
+                                    ->send();
+                            } catch (\Throwable $e) {
+                                Notification::make()
+                                    ->title('Failed to activate report')
+                                    ->body($e->getMessage())
+                                    ->danger()
+                                    ->send();
+                            }
+                        }),
                     Action::make('lockdata')
                         ->visible(fn($record): bool => TransactionCheckService::hasYearEndTransactions($record) && (int) $record->status !== 0)
                         ->label('Lock Data')
@@ -457,11 +496,6 @@ class YearEndReportResource extends Resource
                     ->size('xs')
                     ->outlined(),
             ]);
-        // ->bulkActions([
-        //     BulkActionGroup::make([
-        //         DeleteBulkAction::make(),
-        //     ]),
-        // ]);
     }
 
     public static function getRelations(): array

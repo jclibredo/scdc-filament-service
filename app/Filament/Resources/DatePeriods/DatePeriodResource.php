@@ -23,6 +23,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -81,17 +82,106 @@ class DatePeriodResource extends Resource
                         'style' => 'border: 2px solid #2d2380 !important; border-radius: 0.75rem;', // Deep Sapphire Blue
                     ])
                     ->description('Manage employee type groups, payroll categories, and active timelines.')
-                    ->columns(2) // Aligns fields nicely in a 2-column grid layout
+                    // ->columns(2) // Aligns fields nicely in a 2-column grid layout
                     ->columnSpanFull()
                     ->schema([
-                        TextInput::make('code')
-                            ->label('Code')
-                            ->disabled()
-                            ->dehydrated()
-                            ->default(fn() => strtoupper(Str::random(6)))
-                            // 💡 Filament automatically ignores the current record when updating
-                            ->unique(table: 'date_periods', column: 'code', ignoreRecord: true)
-                            ->required(),
+                        Grid::make([
+                            'default' => 2,
+                            'lg' => 3,
+                        ])->schema([
+                            TextInput::make('code')
+                                ->label('Code')
+                                ->disabled()
+                                ->dehydrated()
+                                ->default(fn() => strtoupper(Str::random(6)))
+                                // 💡 Filament automatically ignores the current record when updating
+                                ->unique(table: 'date_periods', column: 'code', ignoreRecord: true)
+                                ->required(),
+
+
+                            Select::make('employeetype')
+                                ->label('Employee Type')
+                                ->options(function () {
+                                    // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_TYPE')
+                                        ->pluck('name', 'id');
+                                })
+                                ->default(function () {
+                                    $user = Auth::user();
+                                    if (!$user) return null;
+                                    $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
+                                    if ($isSuperAdmin) return null; // Or set a specific default for Super Admin if preferred
+                                    $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
+                                    $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
+                                    // If they only have SUB-CON permissions, default to the SUB-CON category ID
+                                    if ($hasSubConPermission && !$hasAdminPermission) {
+                                        return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'SUB-CON')->value('id');
+                                    }
+                                    // If they only have ADMIN permissions, default to the ADMIN category ID
+                                    if ($hasAdminPermission && !$hasSubConPermission) {
+                                        return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'ADMIN')->value('id');
+                                    }
+
+                                    return null;
+                                })
+                                ->disabled(function () {
+                                    $user = Auth::user();
+                                    if (!$user) return false;
+                                    $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
+                                    if ($isSuperAdmin) return false; // Super admin can always edit
+                                    $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
+                                    $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
+                                    return ($hasAdminPermission xor $hasSubConPermission);
+                                })
+                                ->dehydrated()
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->required(),
+
+                            Select::make('category_id')
+                                ->label('Category')
+                                ->options(function () {
+                                    // Dynamically filters categories matching the 'PAYROLL' handle
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_STATUS')
+                                        ->pluck('name', 'id');
+                                })
+                                ->searchable()
+                                ->preload()
+                                ->required(),
+
+                            TextInput::make('overtime_rate')
+                                ->label('Overtime Rate (%)')
+                                ->placeholder('e.g., 120.00')
+                                ->numeric()
+                                ->required()
+                                ->default(25.00) // Controls the default for NEW records
+                                ->formatStateUsing(fn($state) => $state ?? 20.00) // Controls fallback for EXISTING records
+                                ->rules(['regex:/^\d{1,6}(\.\d{1,2})?$/'])
+                                ->helperText('Specify the baseline percentage multiplier for overtime calculations (e.g., 120.00 for 120%).'),
+
+                            // DatePicker::make('datefrom')
+                            //     ->label('Date From')
+                            //     ->required(),
+
+                            // DatePicker::make('dateto')
+                            //     ->label('Date To')
+                            //     ->required(),
+
+                            DatePicker::make('datefrom')
+                                ->label('Date From')
+                                ->required()
+                                ->live() // Forces the form to evaluate state changes instantly
+                                ->maxDate(fn(Get $get) => $get('dateto')), // Prevents selecting a 'datefrom' after 'dateto'
+
+                            DatePicker::make('dateto')
+                                ->label('Date To')
+                                ->required()
+                                ->disabled(fn(Get $get) => empty($get('datefrom')))
+                                ->minDate(fn(Get $get) => $get('datefrom')),
+                        ]),
 
                         Select::make('projectid')
                             ->label('Project')
@@ -103,46 +193,6 @@ class DatePeriodResource extends Resource
                             })
                             ->searchable()
                             ->preload(),
-                        Select::make('employeetype')
-                            ->label('Employee Type')
-                            ->options(function () {
-                                // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_TYPE')
-                                    ->pluck('name', 'id');
-                            })
-                            ->default(function () {
-                                $user = Auth::user();
-                                if (!$user) return null;
-                                $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
-                                if ($isSuperAdmin) return null; // Or set a specific default for Super Admin if preferred
-                                $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
-                                $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
-                                // If they only have SUB-CON permissions, default to the SUB-CON category ID
-                                if ($hasSubConPermission && !$hasAdminPermission) {
-                                    return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'SUB-CON')->value('id');
-                                }
-                                // If they only have ADMIN permissions, default to the ADMIN category ID
-                                if ($hasAdminPermission && !$hasSubConPermission) {
-                                    return Category::where('cat', 'EMPLOYEE_TYPE')->where('name', 'ADMIN')->value('id');
-                                }
-
-                                return null;
-                            })
-                            ->disabled(function () {
-                                $user = Auth::user();
-                                if (!$user) return false;
-                                $isSuperAdmin = $user->userPermissions()->where('module', 'SUPERADMIN')->exists();
-                                if ($isSuperAdmin) return false; // Super admin can always edit
-                                $hasAdminPermission = $user->userPermissions()->whereIn('module', ['PAYROLLADMINWEEKLY', 'PAYROLLADMINMONTHLY'])->exists();
-                                $hasSubConPermission = $user->userPermissions()->whereIn('module', ['PAYROLLSUBCONWEEKLY', 'PAYROLLSUBCONMONTHLY'])->exists();
-                                return ($hasAdminPermission xor $hasSubConPermission);
-                            })
-                            ->dehydrated()
-                            ->searchable()
-                            ->preload()
-                            ->live()
-                            ->required(),
                         // 2. Dependent Sub. Contractor Field
                         Select::make('partners')
                             ->label('Sub. Contractor')
@@ -160,40 +210,11 @@ class DatePeriodResource extends Resource
                                     return false;
                                 }
                                 $category = Category::find($selectedId);
-                                return $category && strtoupper($category->name) === 'SUB-CON';
+                                return $category && strtoupper($category->name) === 'SUBCON';
                             })
                             ->required(
-                                fn(Get $get) => ($cat = Category::find($get('employeetype'))) && strtoupper($cat->name) === 'SUB-CON'
+                                fn(Get $get) => ($cat = Category::find($get('employeetype'))) && strtoupper($cat->name) === 'SUBCON'
                             ),
-                        Select::make('category_id')
-                            ->label('Category')
-                            ->options(function () {
-                                // Dynamically filters categories matching the 'PAYROLL' handle
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_STATUS')
-                                    ->pluck('name', 'id');
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->required(),
-
-                        TextInput::make('overtime_rate')
-                            ->label('Overtime Rate (%)')
-                            ->placeholder('e.g., 120.00')
-                            ->numeric()
-                            ->required()
-                            ->default(25.00) // Controls the default for NEW records
-                            ->formatStateUsing(fn($state) => $state ?? 20.00) // Controls fallback for EXISTING records
-                            ->rules(['regex:/^\d{1,6}(\.\d{1,2})?$/'])
-                            ->helperText('Specify the baseline percentage multiplier for overtime calculations (e.g., 120.00 for 120%).'),
-
-                        DatePicker::make('datefrom')
-                            ->label('Date From')
-                            ->required(),
-
-                        DatePicker::make('dateto')
-                            ->label('Date To')
-                            ->required(),
 
                     ]),
             ]);

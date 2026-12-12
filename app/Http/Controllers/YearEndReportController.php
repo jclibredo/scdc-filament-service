@@ -11,50 +11,7 @@ use Illuminate\Http\Request;
 
 class YearEndReportController extends Controller
 {
-    // public function printReport(Request $request)
-    // {
-    //     // 1. Retrieve selected employee primary keys or IDs passed from Filament
-    //     $selectedEmployeeIds = explode(',', $request->query('ids', ''));
-
-    //     // 2. Fetch the active date period
-    //     $datePeriodData = YearEndReport::where('code', session('session_yearendreportspid'))
-    //         ->where('status', true)
-    //         ->first();
-
-    //     if (! $datePeriodData) {
-    //         $employees = collect();
-    //     } else {
-    //         // Build base query
-    //         $query = Employee::query()
-    //             ->whereIn('id', $selectedEmployeeIds) // Filter by Filament selection
-    //             ->where('status', true)
-    //             ->where('datehired', '<=', $datePeriodData->datefrom);
-
-    //         if (session('session_employeestatusid') && session('session_employeetypeid')) {
-    //             $query->where('empstatus', session('session_employeestatusid'))
-    //                 ->where('employeetype', session('session_employeetypeid'));
-    //         }
-
-    //         $partnerSession = session('session_partnersid');
-    //         if ($partnerSession && $partnerSession !== 'ALL') {
-    //             $query->where('partners', $partnerSession);
-    //         }
-
-    //         $sessionProject = session('session_projectid');
-    //         if ($sessionProject !== null) {
-    //             $query->where('project_id', $sessionProject);
-    //         }
-
-    //         // Load employees alongside their 13th Month monthly breakdowns
-    //         $employees = $query->with(['thirteenthMonths' => function ($q) {
-    //             $q->where('yearendcode', session('session_yearendreportspid'));
-    //         }])
-    //             ->orderBy('lastname')
-    //             ->get();
-    //     }
-
-    //     return view('payroll.process_yearend', compact('employees', 'datePeriodData'));
-    // }
+   
     public function printReport(Request $request)
     {
         $selectedIds = array_filter(explode(',', $request->query('ids', '')));

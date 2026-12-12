@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -73,7 +74,7 @@ class CategoryResource extends Resource
                         Select::make('cat')
                             ->label('Category Type')
                             ->options([
-                                'PAYROLL' => 'PAYROLL', 
+                                'PAYROLL' => 'PAYROLL',
                                 'EARNINGS' => 'EARNINGS',
                                 'ADJUSTMENT' => 'ADJUSTMENT',
                                 'EMPLOYEE_STATUS' => 'EMPLOYEE STATUS',
@@ -98,8 +99,8 @@ class CategoryResource extends Resource
                             ])
                             ->columnSpanFull(), // Stretches out over full block width
                         // 💡 FIXED: Changed from ToggleColumn to Toggle
-                        Toggle::make('status')
-                            ->label('Active Status')
+                        Hidden::make('status')
+                            // ->label('Active Status')
                             ->default(true),
                     ])
                     ->columns(2), // Switches internal grid distribution to 2 columns

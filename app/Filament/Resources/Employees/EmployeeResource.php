@@ -18,6 +18,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -72,136 +73,145 @@ class EmployeeResource extends Resource
                         'style' => 'border: 2px solid #2d2380 !important; border-radius: 0.75rem;', // Deep Sapphire Blue
                     ])
                     ->description('Please fill out all the required fields to manage this employee record.')
-                    ->columns(3) // Sets a 3-column grid layout for the entire section
+                    // ->columns(3) // Sets a 3-column grid layout for the entire section
                     ->columnSpanFull() // Makes the section span the full width of the form
                     ->schema([
-                        TextInput::make('employeeid')
-                            ->label('Employee ID')
-                            ->unique(table: 'employees', column: 'employeeid', ignoreRecord: true)
-                            ->extraInputAttributes([
-                                // Added 0-9 to the regex character validation layout to permit numeric inputs safely
-                                'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s]/g, '')
+                        Grid::make([
+                            'default' => 2,
+                            'lg' => 3,
+                        ])->schema([
+
+                            TextInput::make('employeeid')
+                                ->label('Employee ID')
+                                ->unique(table: 'employees', column: 'employeeid', ignoreRecord: true)
+                                ->extraInputAttributes([
+                                    // Added 0-9 to the regex character validation layout to permit numeric inputs safely
+                                    'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s]/g, '')
                             .toUpperCase().replace(/^\\s+/, '').slice(0, 8);",
-                                'maxlength' => 8,
-                            ])
-                            ->required(),
-                        TextInput::make('firstname')->required()->maxLength(255)
-                            ->extraInputAttributes([
-                                // Added 0-9 to the regex character validation layout to permit numeric inputs safely
-                                // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
-                                'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
+                                    'maxlength' => 8,
+                                ])
+                                ->required(),
+                            TextInput::make('firstname')->required()->maxLength(255)
+                                ->extraInputAttributes([
+                                    // Added 0-9 to the regex character validation layout to permit numeric inputs safely
+                                    // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
+                                    'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
                             .toUpperCase().replace(/^\\s+/, '').slice(0, 50);",
-                                'maxlength' => 50,
-                            ]),
-                        TextInput::make('middlename')->maxLength(255)
-                            ->extraInputAttributes([
-                                // Added 0-9 to the regex character validation layout to permit numeric inputs safely
-                                // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
-                                'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
+                                    'maxlength' => 50,
+                                ]),
+                            TextInput::make('middlename')->maxLength(255)
+                                ->extraInputAttributes([
+                                    // Added 0-9 to the regex character validation layout to permit numeric inputs safely
+                                    // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
+                                    'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
                             .toUpperCase().replace(/^\\s+/, '').slice(0, 50);",
-                                'maxlength' => 50,
-                            ]),
-                        TextInput::make('lastname')->required()->maxLength(255)
-                            ->extraInputAttributes([
-                                // Added 0-9 to the regex character validation layout to permit numeric inputs safely
-                                // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
-                                'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
+                                    'maxlength' => 50,
+                                ]),
+                            TextInput::make('lastname')->required()->maxLength(255)
+                                ->extraInputAttributes([
+                                    // Added 0-9 to the regex character validation layout to permit numeric inputs safely
+                                    // 'oninput' => "this.value = this.value.replace(/[^A-Za-z\\s]/g, '')
+                                    'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s.\/-]/g, '')
                             .toUpperCase().replace(/^\\s+/, '').slice(0, 50);",
-                                'maxlength' => 50,
-                            ]),
-                        Toggle::make('status')->label('Active')->default(true),
-                        TextInput::make('mobile')->maxLength(20)
-                            ->rule([
-                                'regex:/^[89]\d{9}$/', // Starts with 8 or 9, followed by 9 digits
-                            ])
-                            ->extraInputAttributes([
-                                'oninput' => "
+                                    'maxlength' => 50,
+                                ]),
+                            Hidden::make('status')
+                                // ->label('Active')
+                                ->default(true),
+                            TextInput::make('mobile')->maxLength(20)
+                                ->rule([
+                                    'regex:/^[89]\d{9}$/', // Starts with 8 or 9, followed by 9 digits
+                                ])
+                                ->extraInputAttributes([
+                                    'oninput' => "
                                     this.value = this.value.replace(/\\D/g, '');
                                     if (this.value.startsWith('0')) {
                                         this.value = this.value.substring(1);
                                     }
                                     this.value = this.value.slice(0, 10);
                                 ",
-                            ]),
-                        Select::make('empstatus')
-                            ->label('Employee Status')
-                            ->options(function () {
-                                // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_STATUS')
-                                    ->pluck('name', 'id');
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->required(),
+                                ]),
+                            Select::make('empstatus')
+                                ->label('Employee Status')
+                                ->options(function () {
+                                    // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_STATUS')
+                                        ->pluck('name', 'id');
+                                })
+                                ->searchable()
+                                ->preload()
+                                ->required(),
 
-                        TextInput::make('email')->label('Email Address')
-                            ->email()
-                            ->maxLength(100)
-                            ->unique(ignoreRecord: true),
-                        DatePicker::make('birthdate')->required(),
-                        Select::make('sex')
-                            ->options([
-                                'Male' => 'Male',
-                                'Female' => 'Female',
-                                'Other' => 'Other',
-                            ])
-                            ->required(),
-                        Textarea::make('address')
-                            ->extraInputAttributes([
-                                // Added 0-9 to the regex character validation layout to permit numeric inputs safely
-                                'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s]/g, '')
+                            TextInput::make('email')->label('Email Address')
+                                ->email()
+                                ->maxLength(100)
+                                ->unique(ignoreRecord: true),
+                            DatePicker::make('birthdate')->required(),
+                            Select::make('sex')
+                                ->options([
+                                    'Male' => 'Male',
+                                    'Female' => 'Female',
+                                    'Other' => 'Other',
+                                ])
+                                ->required(),
+                            Textarea::make('address')
+                                ->extraInputAttributes([
+                                    // Added 0-9 to the regex character validation layout to permit numeric inputs safely
+                                    'oninput' => "this.value = this.value.replace(/[^A-Za-z0-9\\s]/g, '')
                             .toUpperCase().replace(/^\\s+/, '').slice(0, 100);",
-                                'maxlength' => 100,
-                            ])->rows(3),
-                        DatePicker::make('datehired')->required(),
-                        DatePicker::make('dateseperated'),
-                        Select::make('employeetype')
-                            ->label('Employee Type')
-                            ->options(function () {
-                                // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
-                                return Category::query()
-                                    ->where('cat', 'EMPLOYEE_TYPE')
-                                    ->pluck('name', 'id');
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->required()
-                            ->live(),
+                                    'maxlength' => 100,
+                                ])->rows(3),
+                            DatePicker::make('datehired')->required(),
+                            DatePicker::make('dateseperated'),
+                            Select::make('employeetype')
+                                ->label('Employee Type')
+                                ->options(function () {
+                                    // Dynamically filters categories matching the 'EMPLOYEE_TYPE' handle
+                                    return Category::query()
+                                        ->where('cat', 'EMPLOYEE_TYPE')
+                                        ->pluck('name', 'id');
+                                })
+                                ->searchable()
+                                ->preload()
+                                ->required()
+                                ->live(),
 
-                        // 2. Dependent Sub. Contractor Field
-                        Select::make('partners')
-                            ->label('Sub. Contractor')
-                            ->options(function () {
-                                return Category::query()
-                                    ->where('cat', 'SUBCON')
-                                    ->pluck('name', 'id');
-                            })
-                            ->searchable()
-                            ->preload()
-                            ->visible(function (Get $get) {
-                                $selectedId = $get('employeetype');
-                                if (! $selectedId) {
-                                    return false;
-                                }
-                                $category = Category::find($selectedId);
-                                return $category && strtoupper($category->name) === 'SUB-CON';
-                            })
-                            ->required(
-                                fn(Get $get) => ($cat = Category::find($get('employeetype'))) && strtoupper($cat->name) === 'SUB-CON'
-                            ),
-                        Select::make('skill_id')
-                            ->label('Skill')
-                            ->relationship('skill', 'title')
-                            ->searchable()
-                            ->required()
-                            ->preload(),
-                        Select::make('project_id')
-                            ->label('Project')
-                            ->required()
-                            ->relationship('project', 'name')
-                            ->searchable()
-                            ->preload(),
+                            // 2. Dependent Sub. Contractor Field
+                            Select::make('partners')
+                                ->label('Sub. Contractor')
+                                ->options(function () {
+                                    return Category::query()
+                                        ->where('cat', 'SUBCON')
+                                        ->pluck('name', 'id');
+                                })
+                                ->searchable()
+                                ->preload()
+                                ->visible(function (Get $get) {
+                                    $selectedId = $get('employeetype');
+                                    if (! $selectedId) {
+                                        return false;
+                                    }
+                                    $category = Category::find($selectedId);
+                                    return $category && strtoupper($category->name) === 'SUB-CON';
+                                })
+                                ->required(
+                                    fn(Get $get) => ($cat = Category::find($get('employeetype'))) && strtoupper($cat->name) === 'SUB-CON'
+                                ),
+                            Select::make('skill_id')
+                                ->label('Skill')
+                                ->relationship('skill', 'title')
+                                ->searchable()
+                                ->required()
+                                ->preload(),
+                            Select::make('project_id')
+                                ->label('Project')
+                                ->required()
+                                ->relationship('project', 'name')
+                                ->searchable()
+                                ->preload(),
+
+                        ]),
                     ]),
             ]);
     }
@@ -554,7 +564,7 @@ class EmployeeResource extends Resource
                         ->label('Update'),
                     DeleteAction::make()
                         ->label('Remove')
-                        ->visible(fn(Employee $record) => !TransactionCheckService::hasEmployeeTransactions($record))
+                        ->visible(fn(Employee $record) => TransactionCheckService::hasEmployeeTransactions($record))
                         ->requiresConfirmation() // ⚠️ Prompts the user with a confirmation modal
                         ->modalHeading('Remove Employee Record')
                         ->modalDescription('Are you sure you want to permanently remove this employee? This action will also wipe all linked employee project assignment histories.')
