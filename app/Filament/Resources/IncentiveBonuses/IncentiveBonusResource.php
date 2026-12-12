@@ -2,8 +2,7 @@
 
 namespace App\Filament\Resources\IncentiveBonuses;
 
-use App\Filament\Resources\IncentiveBonuses\Pages\CreateIncentiveBonus;
-use App\Filament\Resources\IncentiveBonuses\Pages\EditIncentiveBonus;
+
 use App\Filament\Resources\IncentiveBonuses\Pages\ListIncentiveBonuses;
 use App\Models\Adjustment;
 use App\Models\Category;
@@ -32,6 +31,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
@@ -49,10 +49,10 @@ class IncentiveBonusResource extends Resource
     }
     public static function table(Table $table): Table
     {
-        $yearendid     = session('session_yearendreportspid');
-        $sessionType    = session('session_employeetypeid');
-        $sessionStatus  = session('session_employeestatusid');
-        $sessionReptype  = session('session_reptype');
+        $yearendid          = session('session_yearendreportspid');
+        $sessionType        = session('session_employeetypeid');
+        $sessionStatus      = session('session_employeestatusid');
+        $sessionReptype     = session('session_reptype');
         if (!$yearendid || !$sessionStatus || !$sessionType) {
             return $table;
         }
@@ -61,7 +61,6 @@ class IncentiveBonusResource extends Resource
             3600,
             function () use ($yearendid) {
                 return YearEndReport::where('code', $yearendid)
-                    ->where('status', true)
                     ->first();
             }
         );
@@ -71,7 +70,6 @@ class IncentiveBonusResource extends Resource
             ? Carbon::parse($yearenddetails->datefrom)->format('M d, Y') : 'N/A';
         $enddate = $yearenddetails->dateto
             ? Carbon::parse($yearenddetails->dateto)->format('M d, Y') : 'N/A';
-
         $partnerSession = session('session_partnersid');
         $reportsType = ($sessionReptype === '13THMONTH' ? '13th Month Reports' : 'Incentives Reports');
         $details = [
@@ -158,7 +156,7 @@ class IncentiveBonusResource extends Resource
                 }
                 // 1. Fetch the active date period
                 $datePeriodData = YearEndReport::where('code', session('session_yearendreportspid'))
-                    ->where('status', true)
+                    ->whereNotnull('code')
                     ->first();
                 if (! $datePeriodData) {
                     return Employee::query()->whereRaw('1 = 0');
@@ -166,7 +164,6 @@ class IncentiveBonusResource extends Resource
                 $query = Employee::query()
                     ->where('status', true);
                 // ->where('datehired', '<=', $datePeriodData->datefrom);
-
                 if (! session('session_employeestatusid') || ! session('session_employeetypeid')) {
                     return $query;
                 }
@@ -217,6 +214,17 @@ class IncentiveBonusResource extends Resource
             ])
             ->actions([
                 Action::make('manage_earnings_deductions')
+                    ->visible(function (): bool {
+                        $yearEndCode = session('session_yearendreportspid');
+                        if (! $yearEndCode) {
+                            return false;
+                        }
+                        $status = YearEndReport::query()
+                            ->where('code', $yearEndCode)
+                            ->value('status');
+
+                        return (bool) $status;
+                    })
                     ->label('Manage ' . session('session_reptype') ?? 'REPORTS')
                     ->icon('heroicon-m-cog')
                     ->color('success')
@@ -453,35 +461,34 @@ class IncentiveBonusResource extends Resource
                         ->color('success')
                         ->icon('heroicon-m-receipt-percent')
                         ->label('Payslip')
-                        // Remove ->openUrlInNewTab() from here, we will trigger it via JavaScript below
-                        ->action(function (Action $action, $livewire) {
-                            // Generate your target bulk print URL
-                            $employeeIds = $livewire->getFilteredTableQuery()->pluck('employeeid')->toArray();
-                            $yearendid     = session('session_yearendreportspid');
+                        ->action(function (Collection $records, Action $action) {
+                            $employeeIds = $records->pluck('employeeid')->toArray();
+                            $yearendid   = session('session_yearendreportspid');
+
                             $url = route('payroll.incentivebonuses-payslip', [
                                 'yearendid' => $yearendid,
                                 'ids'       => $employeeIds,
                             ]);
+
                             $action->getLivewire()->js("window.open('{$url}', '_blank')");
                         }),
+
+                        
                     BulkAction::make('print_reports')
                         ->label('View Reports')
                         ->icon('heroicon-m-printer')
                         ->color('success')
-                        ->action(function (Action $action, $livewire) {
-                            // Collect employee IDs across all currently filtered pages
-                            $employeeIds = $livewire->getFilteredTableQuery()->pluck('employeeid')->toArray();
-                            $yearendid     = session('session_yearendreportspid');
-                            // 3. Build the route URL passing the yearendid and employee IDs
+                        ->action(function (Collection $records, Action $action) {
+                            $employeeIds = $records->pluck('employeeid')->toArray();
+                            $yearendid   = session('session_yearendreportspid');
                             $url = route('incentive-bonus.breakdown', [
                                 'yearendid' => $yearendid,
                                 'ids'       => $employeeIds,
                             ]);
 
-                            // 4. Open in a new tab via JS
                             $action->getLivewire()->js("window.open('{$url}', '_blank')");
                         }),
-                    // DeleteBulkAction::make(),
+
                 ]),
             ]);
     }
@@ -497,8 +504,8 @@ class IncentiveBonusResource extends Resource
     {
         return [
             'index' => ListIncentiveBonuses::route('/'),
-            'create' => CreateIncentiveBonus::route('/create'),
-            'edit' => EditIncentiveBonus::route('/{record}/edit'),
+            // 'create' => CreateIncentiveBonus::route('/create'),
+            // 'edit' => EditIncentiveBonus::route('/{record}/edit'),
         ];
     }
 }

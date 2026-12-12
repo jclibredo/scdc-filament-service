@@ -58,10 +58,9 @@ class YearEndReportController extends Controller
     public function printReport(Request $request)
     {
         $selectedIds = array_filter(explode(',', $request->query('ids', '')));
-
         // 1. Fetch active period meta
         $period = YearEndReport::where('code', session('session_yearendreportspid'))
-            ->where('status', true)
+            // ->where('status', true)
             ->first();
 
         if (! $period) {
@@ -71,9 +70,8 @@ class YearEndReportController extends Controller
         $periodCode = $period->code;
         // 2. Query filtered employees based on session filters and selected IDs
         $query = Employee::query()
-            ->whereIn('id', $selectedIds)
+            ->whereIn('employeeid', $selectedIds)
             ->where('status', true);
-            // ->where('datehired', '<=', $period->datefrom);
 
         if (session('session_employeestatusid') && session('session_employeetypeid')) {
             $query->where('empstatus', session('session_employeestatusid'))
@@ -87,7 +85,6 @@ class YearEndReportController extends Controller
         if ($sessionProject !== null && $sessionProject !== 'ALL') {
             $query->where('project_id', $sessionProject);
         }
-        // dd($query->get());
         $employees = $query->with([
             'thirteenthMonths' => function ($q) use ($periodCode) {
                 $q->where('yearendrepid', $periodCode);
@@ -106,6 +103,7 @@ class YearEndReportController extends Controller
         ])
             ->orderBy('lastname')
             ->get();
+        // dd($employees->toArray());
         // 4. Fetch all 13th month records for the period to build distinct sub-period columns
         $allThirteenthRecords = ThirteenthMonth::where('yearendrepid', $periodCode)->get();
 
@@ -153,18 +151,6 @@ class YearEndReportController extends Controller
             ];
         }
 
-        // // 4. Dynamic Months Mapping using $period->datefrom and $period->dateto
-        // $monthsList = [];
-        // $startDate = Carbon::parse($period->datefrom)->startOfMonth();
-        // $endDate = Carbon::parse($period->dateto)->startOfMonth();
-
-        // $datePeriod = CarbonPeriod::create($startDate, '1 month', $endDate);
-
-        // foreach ($datePeriod as $date) {
-        //     // Example output: ['01' => 'Jan', '02' => 'Feb', ...] 
-        //     // Or if it crosses fiscal years across multi-years: ['2025-01' => 'Jan 2025']
-        //     $monthsList[$date->format('m')] = $date->format('M');
-        // }
         return view('payroll.process_yearend', compact('employees', 'period', 'monthsStructure'));
     }
 }

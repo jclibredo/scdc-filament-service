@@ -6,8 +6,8 @@ use App\Filament\Resources\IncentiveBonuses\IncentiveBonusResource;
 use App\Filament\Resources\YearEndReports\YearEndReportResource;
 use App\Http\Controllers\IncentiveBonusCSVController;
 use App\Models\IncentiveBonus;
+use App\Models\YearEndReport;
 use Filament\Actions\Action;
-// use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
@@ -42,9 +42,39 @@ class ListIncentiveBonuses extends ListRecords
                     return redirect()->to(YearEndReportResource::getUrl('index'));
                 }),
 
+            Action::make('data_currently_locked')
+                ->visible(function (): bool {
+                    $yearEndCode = session('session_yearendreportspid');
+                    if (! $yearEndCode) {
+                        return false;
+                    }
+                    $status = YearEndReport::query()
+                        ->where('code', $yearEndCode)
+                        ->value('status');
+                    return (int) $status === 0;
+                })
+                ->label('Data Currently Locked')
+                ->icon('heroicon-m-lock-closed')
+                ->color('danger')
+                ->button()
+                ->outlined()
+                ->disabled()
+                ->tooltip('This year-end report data is currently locked.'),
+
             // Export Action
             Action::make('exportIncentiveBonusCsv')
                 ->label('Export .CSV File')
+                ->visible(function (): bool {
+                    $yearEndCode = session('session_yearendreportspid');
+                    if (! $yearEndCode) {
+                        return false;
+                    }
+                    $status = YearEndReport::query()
+                        ->where('code', $yearEndCode)
+                        ->value('status');
+
+                    return (bool) $status;
+                })
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('success')
                 ->size('xs')
@@ -56,6 +86,17 @@ class ListIncentiveBonuses extends ListRecords
             // Import Action
             Action::make('importIncentiveBonusCsv')
                 ->label('Import .CSV File')
+                ->visible(function (): bool {
+                    $yearEndCode = session('session_yearendreportspid');
+                    if (! $yearEndCode) {
+                        return false;
+                    }
+                    $status = YearEndReport::query()
+                        ->where('code', $yearEndCode)
+                        ->value('status');
+
+                    return (bool) $status;
+                })
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('primary')
                 ->size('xs')

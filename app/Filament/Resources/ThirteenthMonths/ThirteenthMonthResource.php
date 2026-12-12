@@ -49,7 +49,6 @@ class ThirteenthMonthResource extends Resource
             3600,
             function () use ($yearendid) {
                 return YearEndReport::where('code', $yearendid)
-                    ->where('status', true)
                     ->first();
             }
         );
@@ -146,14 +145,14 @@ class ThirteenthMonthResource extends Resource
                 }
                 // 1. Fetch the active date period
                 $datePeriodData = YearEndReport::where('code', session('session_yearendreportspid'))
-                    ->where('status', true)
+                    // ->where('status', true)
                     ->first();
                 if (! $datePeriodData) {
                     return Employee::query()->whereRaw('1 = 0');
                 }
                 $query = Employee::query()
                     ->where('status', true);
-                    // ->where('datehired', '<=', $datePeriodData->datefrom);
+                // ->where('datehired', '<=', $datePeriodData->datefrom);
 
                 if (! session('session_employeestatusid') || ! session('session_employeetypeid')) {
                     return $query;
@@ -198,131 +197,145 @@ class ThirteenthMonthResource extends Resource
                 // TextColumn::make('project.name')->label('Project'),
             ])
             ->actions([
-                ActionGroup::make([
-                    // EditAction::make()
+                // ActionGroup::make([
+                // EditAction::make()
 
-                    //     ->label('Update'),
-                    // DeleteAction::make()
-                    //     ->label('Remove'),
-                    Action::make('proceedToPayroll')
-                        ->label('Manage Reports')
-                        ->color('warning')
-                        ->icon('heroicon-m-cog')
-                        ->action(function (Employee $record) {
+                //     ->label('Update'),
+                // DeleteAction::make()
+                //     ->label('Remove'),
+                Action::make('proceedToPayroll')
+                    ->label('Manage Reports')
+                    ->visible(function (): bool {
+                        $yearEndCode = session('session_yearendreportspid');
+                        if (! $yearEndCode) {
+                            return false;
+                        }
+                        $status = YearEndReport::query()
+                            ->where('code', $yearEndCode)
+                            ->value('status');
 
-                            $yearendid      = session('session_yearendreportspid');
-                            $partners       = session('session_partnersid');
-                            $emptype        = session('session_employeetypeid');
-                            $empstatus      = session('session_employeestatusid');
-                            $projectid      = session('session_projectid');
-                            $rep_type       = session('session_reptype');
+                        return (bool) $status;
+                    })
+                    ->color('warning')
+                    ->icon('heroicon-m-cog')
+                    ->action(function (Employee $record) {
 
-                            if (!$yearendid || !$record->employeeid) {
-                                Notification::make()
-                                    ->title($rep_type === '13THMONTH' ? 'Processing 13th Month Reports...' : 'Processing Incentives Reports...')
-                                    ->body('Year End Reports Details or Employee not found')
-                                    ->danger()
-                                    ->send();
-                                return; // Halt execution safely
-                            }
+                        $yearendid      = session('session_yearendreportspid');
+                        $partners       = session('session_partnersid');
+                        $emptype        = session('session_employeetypeid');
+                        $empstatus      = session('session_employeestatusid');
+                        $projectid      = session('session_projectid');
+                        $rep_type       = session('session_reptype');
 
-                            $query = DatePeriod::query();
-                            if ($emptype) {
-                                $query->where('employeetype', $emptype);
-                            }
-                            if ($empstatus) {
-                                $query->where('category_id', $empstatus);
-                            }
-                            if ($projectid) {
-                                $query->where('projectid', $projectid);
-                            }
-                            // Get the active YearEndReport from the session
-                            if ($partners !== 'ALL' && $partners !== null) {
-                                $query->where('partners', $partners);
-                            }
-                            $report = YearEndReport::where('code', $yearendid)->first();
-                            // If the report exists, filter periods within its date range
-                            if ($report && $report->datefrom && $report->dateto) {
-                                $query->whereBetween('datefrom', [$report->datefrom, $report->dateto])
-                                    ->whereBetween('dateto', [$report->datefrom, $report->dateto]);
-                            }
-                            $datePeriods = $query->get();
-                            $processedCount = 0;
-                            foreach ($datePeriods as $listdateperiod) {
-                                $queryPayrollReports = PayrollSummaryReport::where('dateperiod_id', $listdateperiod->id)
-                                    ->where('employee_id', $record->employeeid)
-                                    ->first();
-                                // 🛡️ Skip or initialize defaults if summary doesn't exist to prevent crash
-                                if (!$queryPayrollReports) {
-                                    continue;
-                                }
-                                $totalhours = (float) $queryPayrollReports->totalhours;
-                                // Fetch dynamic earning thresholds
-                                $allowance = (float) Earnings::where('employee_id', $record->employeeid)
-                                    ->where('hierarchy', 'SECONDARY')
-                                    ->sum('amount');
+                        if (!$yearendid || !$record->employeeid) {
+                            Notification::make()
+                                ->title($rep_type === '13THMONTH' ? 'Processing 13th Month Reports...' : 'Processing Incentives Reports...')
+                                ->body('Year End Reports Details or Employee not found')
+                                ->danger()
+                                ->send();
+                            return; // Halt execution safely
+                        }
 
-                                $primary = (float) Earnings::where('employee_id', $record->employeeid)
-                                    ->where('hierarchy', 'PRIMARY')
-                                    ->sum('amount');
-                                $allowPerhourSec = $allowance / 8;
-                                $allowPerHourPri = $primary / 8;
-                                $totalEarnings  = $allowPerHourPri * $totalhours;
-                                $totalAllowance = $allowPerhourSec * $totalhours;
+                        $query = DatePeriod::query();
+                        if ($emptype) {
+                            $query->where('employeetype', $emptype);
+                        }
+                        if ($empstatus) {
+                            $query->where('category_id', $empstatus);
+                        }
+                        if ($projectid) {
+                            $query->where('projectid', $projectid);
+                        }
+                        // Get the active YearEndReport from the session
+                        if ($partners !== 'ALL' && $partners !== null) {
+                            $query->where('partners', $partners);
+                        }
+                        $report = YearEndReport::where('code', $yearendid)->first();
+                        // If the report exists, filter periods within its date range
+                        if ($report && $report->datefrom && $report->dateto) {
+                            $query->whereBetween('datefrom', [$report->datefrom, $report->dateto])
+                                ->whereBetween('dateto', [$report->datefrom, $report->dateto]);
+                        }
+                        $datePeriods = $query->get();
+                        $processedCount = 0;
+                        foreach ($datePeriods as $listdateperiod) {
+                            $queryPayrollReports = PayrollSummaryReport::where('dateperiod_id', $listdateperiod->id)
+                                ->where('employee_id', $record->employeeid)
+                                ->first();
+                            // 🛡️ Skip or initialize defaults if summary doesn't exist to prevent crash
+                            if (!$queryPayrollReports) {
+                                continue;
+                            }
+                            $totalhours = (float) $queryPayrollReports->totalhours;
+                            // Fetch dynamic earning thresholds
+                            $allowance = (float) Earnings::where('employee_id', $record->employeeid)
+                                ->where('hierarchy', 'SECONDARY')
+                                ->sum('amount');
 
-                                // 📝 CREATE OR UPDATE THIRTEENTH MONTH RECORDS
-                                ThirteenthMonth::updateOrCreate(
-                                    [
-                                        // Unique constraint keys to find the existing row
-                                        'periodid'     => $listdateperiod->id, // Using code as per your specification
-                                        'employeeid'   => $record->employeeid,
-                                        'yearendrepid' => $yearendid,
-                                        // 'yearendcode' => $yearendid,
-                                    ],
-                                    [
-                                        // Dynamic metric columns to write/override
-                                        'earnings'  => $queryPayrollReports->totalnetpay ?? 0.0,
-                                        'partners'  => $totalEarnings,
-                                        'project'   => $projectid ?? 0.0,
-                                        'allowance' => $totalAllowance,
-                                        'datestart' => $listdateperiod->datefrom,
-                                        'dateend'   => $listdateperiod->dateto,
-                                    ]
-                                );
-                                $processedCount++;
-                            }
-                            // Show a success message detailing what was generated
-                            if ($processedCount > 0) {
-                                Notification::make()
-                                    ->title('Success')
-                                    ->body("Successfully processed {$processedCount} period reports for this employee.")
-                                    ->success()
-                                    ->send();
-                            } else {
-                                Notification::make()
-                                    ->title('No Reports Found')
-                                    ->body('No payroll summary history available to process for the active timeline records.')
-                                    ->warning()
-                                    ->send();
-                            }
-                            session([
-                                'session_yearendreportspid' => $yearendid,
-                                'session_partnersid'        => $partners,
-                                'session_employeetypeid'    => $emptype,
-                                'session_employeestatusid'  => $empstatus,
-                                'session_projectid'         => $projectid,
-                                'session_reptype'           => $rep_type,
-                                'session_empployeeid'       => $record->employeeid,
-                            ]);
-                            return redirect(ThirteenthMonthLogsResource::getUrl('index'));
-                        }),
-                ])
-                    ->label('Action')
-                    ->icon('heroicon-m-chevron-down')
-                    ->color('success')
+                            $primary = (float) Earnings::where('employee_id', $record->employeeid)
+                                ->where('hierarchy', 'PRIMARY')
+                                ->sum('amount');
+                            $allowPerhourSec = $allowance / 8;
+                            $allowPerHourPri = $primary / 8;
+                            $totalEarnings  = $allowPerHourPri * $totalhours;
+                            $totalAllowance = $allowPerhourSec * $totalhours;
+
+                            // 📝 CREATE OR UPDATE THIRTEENTH MONTH RECORDS
+                            ThirteenthMonth::updateOrCreate(
+                                [
+                                    // Unique constraint keys to find the existing row
+                                    'periodid'     => $listdateperiod->id, // Using code as per your specification
+                                    'employeeid'   => $record->employeeid,
+                                    'yearendrepid' => $yearendid,
+                                    // 'yearendcode' => $yearendid,
+                                ],
+                                [
+                                    // Dynamic metric columns to write/override
+                                    'earnings'  => $queryPayrollReports->totalnetpay ?? 0.0,
+                                    'partners'  => $totalEarnings,
+                                    'project'   => $projectid ?? 0.0,
+                                    'allowance' => $totalAllowance,
+                                    'datestart' => $listdateperiod->datefrom,
+                                    'dateend'   => $listdateperiod->dateto,
+                                ]
+                            );
+                            $processedCount++;
+                        }
+                        // Show a success message detailing what was generated
+                        if ($processedCount > 0) {
+                            Notification::make()
+                                ->title('Success')
+                                ->body("Successfully processed {$processedCount} period reports for this employee.")
+                                ->success()
+                                ->send();
+                        } else {
+                            Notification::make()
+                                ->title('No Reports Found')
+                                ->body('No payroll summary history available to process for the active timeline records.')
+                                ->warning()
+                                ->send();
+                        }
+                        session([
+                            'session_yearendreportspid' => $yearendid,
+                            'session_partnersid'        => $partners,
+                            'session_employeetypeid'    => $emptype,
+                            'session_employeestatusid'  => $empstatus,
+                            'session_projectid'         => $projectid,
+                            'session_reptype'           => $rep_type,
+                            'session_empployeeid'       => $record->employeeid,
+                        ]);
+                        return redirect(ThirteenthMonthLogsResource::getUrl('index'));
+                    })
                     ->button()
                     ->size('xs')
                     ->outlined(),
+                // ])
+                //     ->label('Action')
+                //     ->icon('heroicon-m-chevron-down')
+                //     ->color('success')
+                //     ->button()
+                //     ->size('xs')
+                //     ->outlined(),
 
             ])
             ->bulkActions([
@@ -331,27 +344,26 @@ class ThirteenthMonthResource extends Resource
                         ->label('Process Reports')
                         ->color('warning')
                         ->icon('heroicon-m-cog')
-                        // ->requiresConfirmation()
-                        ->openUrlInNewTab() // Still works with redirect()!
+                        ->openUrlInNewTab()
                         ->action(function (BulkAction $action, Collection $records) {
-                            $ids = $records->map(fn($record) => $record->getKey())->implode(',');
-                            // For debugging: this will now run ONLY when you click the bulk action button
-                            // dd($ids); 
-                            // return redirect()->route('reports.year-end.print', ['ids' => $ids]);
+                            // $ids = $records->pluck('employeeid')->toArray();
+                            // $ids = $records->map($employee)->implode(',');
+                            $ids = $records->pluck('employeeid')->filter()->implode(',');
                             $url = route('reports.year-end.print', [
                                 'ids' => $ids
                             ]);
                             $action->getLivewire()->js("window.open('{$url}', '_blank')");
                         }),
+
+
+
                     BulkAction::make('printPayslip')
-                        ->label('Print Payslip')
-                        ->icon('heroicon-o-printer')
-                        // ->requiresConfirmation()
                         ->color('success')
-                        ->action(function (Action $action, $livewire) {
-                            // Generate your target bulk print URL
-                            $employeeIds = $livewire->getFilteredTableQuery()->pluck('employeeid')->toArray();
-                            $yearendid     = session('session_yearendreportspid');
+                        ->icon('heroicon-m-receipt-percent')
+                        ->label('Print Payslip')
+                        ->action(function (Collection $records, Action $action) {
+                            $employeeIds = $records->pluck('employeeid')->toArray();
+                            $yearendid   = session('session_yearendreportspid');
                             $url = route('payroll.thirteenthmonth-payslip', [
                                 'yearendid' => $yearendid,
                                 'ids'       => $employeeIds,
